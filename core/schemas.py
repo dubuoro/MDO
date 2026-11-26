@@ -1,0 +1,151 @@
+"""Stable data contract: frozen, SI, finite values only.
+
+Collections are tuples, so they stay read-only through pickling with no extra hook.
+"""
+
+from typing import Annotated, Literal
+
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    model_validator,
+)
+
+FidelityLevel = Literal["L0", "L1", "L2", "L3"]
+Stage = Literal["0", "1", "2a", "2b", "3", "4", "5"]
+Name = Annotated[str, Field(min_length=1)]
+Vec3 = tuple[float, float, float]
+
+
+def _unique(names: list[str]) -> None:
+    if len(names) != len(set(names)):
+        raise ValueError(f"names must be unique: {names}")
+
+
+def _to_pairs(value):
+    # Sorted, so that equal mappings give equal (and equally hashed) models.
+    return tuple(sorted(value.items())) if isinstance(value, dict) else value
+
+
+def _unique_pairs(pairs):
+    _unique([name for name, _ in pairs])
+    return pairs
+
+
+NAMED = (BeforeValidator(_to_pairs), AfterValidator(_unique_pairs))
+
+
+class Model(BaseModel):
+    # revalidate_instances: model_validate() must re-check the output of model_copy(update=...).
+    model_config = ConfigDict(
+        frozen=True, extra="forbid", allow_inf_nan=False, revalidate_instances="always"
+    )
+
+
+class AircraftDesign(Model):
+    # Design variables arrive with the parametric geometry (M1).
+    topology: Name
+
+
+class Scenario(Model):
+    name: Name
+    temp_K: float = Field(gt=0)
+    rel_humidity: float = Field(ge=0, le=1)
+    altitude_m: float
+    headwind_mps: float = 0.0
+
+    @model_validator(mode="before")
+    @classmethod
+    def _convert_boundary_units(cls, data):
+        if not isinstance(data, dict):
+            return data
+        data = dict(data)
+        for source, target, convert in (
+            ("temp_degC", "temp_K", lambda value: value + 273.15),
+            ("rel_humidity_pct", "rel_humidity", lambda value: value / 100),
+        ):
+            # If both are given, the unconverted key is left over and rejected as extra.
+            if source in data and target not in data:
+                value = data.pop(source)
+                if not isinstance(value, int | float):
+                    raise ValueError(f"{source} must be a number")
+                data[target] = convert(value)
+        return data
+
+
+class ScenarioSet(Model):
+    scenarios: tuple[Scenario, ...] = Field(min_length=2)
+
+    @model_validator(mode="after")
+    def _unique_scenario_names(self):
+        _unique([scenario.name for scenario in self.scenarios])
+        return self
+
+
+class LoadCase(Model):
+    name: Name
+    payload_kg: float = Field(ge=0)
+    x_payload_m: float
+
+
+class Regulation(Model):
+    edition: int
+    status: Literal["provisional", "confirmed"]
+    scoring_ruleset: Name
+    # Constants, ceilings and steps; their meaning belongs to the ruleset.
+    scoring_params: Annotated[tuple[tuple[str, float | tuple[float, ...]], ...], *NAMED]
+
+
+class MassProperties(Model):
+    load_case: Name
+    cg_m: Vec3
+    inertia_kgm2: tuple[Vec3, Vec3, Vec3] | None = None
+
+
+class ResolvedDesign(Model):
+    x_bat_m: float
+    payload_kg: float = Field(ge=0)
+    mtow_kg: float = Field(gt=0)
+    empty_mass_kg: float = Field(gt=0)
+    cref_m: float = Field(gt=0)
+    mass_properties: tuple[MassProperties, ...] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _unique_load_cases(self):
+        _unique([item.load_case for item in self.mass_properties])
+        return self
+
+
+class ConstraintResult(Model):
+    name: Name
+    # None when the stage was not reached: only the sentinel violation exists.
+    value: float | None = None
+    limit: float | None = None
+    violation: float
+
+
+class Versions(Model):
+    code: Name
+    libraries: Name
+    catalog: Name
+    regulation: Name
+    scoring_ruleset: Name
+    k_factors: Name
+
+
+class ScenarioResult(Model):
+    scenario: Name
+    outputs: Annotated[tuple[tuple[str, float], ...], *NAMED]
+
+
+class EvalResult(Model):
+    fidelity_level: FidelityLevel
+    versions: Versions
+    constraints: tuple[ConstraintResult, ...]
+    cut_stage: Stage | None = None
+    warnings: tuple[str, ...] = ()
+    resolved: ResolvedDesign | None = None
+    per_scenario: tuple[ScenarioResult, ...] = ()
