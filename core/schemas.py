@@ -97,6 +97,17 @@ class Regulation(Model):
     scoring_ruleset: Name
     # Constants, ceilings and steps; their meaning belongs to the ruleset.
     scoring_params: Annotated[tuple[tuple[str, float | tuple[float, ...]], ...], *NAMED]
+    # Fields still awaiting a source; empty is required to call a regulation confirmed.
+    todo_confirmar: tuple[Name, ...] = ()
+
+    @model_validator(mode="after")
+    def _check_open_items(self):
+        unknown = set(self.todo_confirmar) - set(type(self).model_fields)
+        if unknown:
+            raise ValueError(f"todo_confirmar names unknown fields: {sorted(unknown)}")
+        if self.status == "confirmed" and self.todo_confirmar:
+            raise ValueError("a confirmed regulation cannot have todo_confirmar items")
+        return self
 
 
 class MassProperties(Model):

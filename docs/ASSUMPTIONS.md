@@ -4,9 +4,9 @@ Every `TODO_CONFIRMAR` in code or data gets a row here. A row closes when the va
 
 | # | Open item | Provisional value | Needed by |
 |---|---|---|---|
-| 1 | Target edition (2026 or 2027) and whether its regulation is published | regulation `status: "provisional"` | M0 |
-| 2 | Flight score formula and zero-score conditions | synthetic golden cases | M0 |
-| 3 | Runway, power/current, dimension and weight limits | — | M1 |
+| 1 | Target edition (2026 or 2027) and whether its regulation is published | edition 2027 (engineer, 2026-11-26), regulation not published; `status: "provisional"` | M0 |
+| 2 | Flight score formula and zero-score conditions | formula and constants from the 2026 regulation, Rev02 §7.2 and §7.7 (`data/regulations/2027.toml`) | M0 |
+| 3 | Runway, power/current, dimension and weight limits | — (2026 reference: span ≤ 4.0 m, power ≤ 600 W, MTOW ≤ 20 kg, payload ≥ 5 kg, 0.9 m obstacle at 55 m; Rev02 §7.2, §7.6, §7.8, §10.2.1) | M1 |
 | 4 | Mission format (laps, time, legs, `N_laps`), landing distance and approach speed (`k_app`) | — | M3 |
 | 5 | Field altitude, temperature, humidity | examples: 18 °C / 50%, 34 °C / 75% | M1 |
 | 6 | Historical weights and flights (`N_hist`) | `uncalibrated` | M4 |

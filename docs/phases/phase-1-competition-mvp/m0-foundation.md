@@ -4,7 +4,7 @@
 
 - Repository, pinned `requirements.txt` + lockfile, CI running `pytest`.
 - `core/schemas.py`: frozen models, K / humidity fraction, validators, `ScenarioSet`, `LoadCase`.
-- Versioned regulation JSON with `status: "provisional"`.
+- Versioned regulation TOML with `status: "provisional"`.
 - Scoring ruleset registry with golden tests.
 - `core/environment/atmosphere.py`.
 - `data/reference_dummy/` with manufacturer data and sources.

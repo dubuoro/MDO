@@ -2,7 +2,7 @@
 
 ## Units and naming
 
-- SI in all of `core/`: m, kg, s, N, W, rad, Pa. Temperature in **K**, relative humidity as **0–1**. °C and % exist only in input JSON, UI and reports, converted at the boundary by `schemas.py` validators. Degrees only in UI and reports.
+- SI in all of `core/`: m, kg, s, N, W, rad, Pa. Temperature in **K**, relative humidity as **0–1**. °C and % exist only in input files, UI and reports, converted at the boundary by `schemas.py` validators. Degrees only in UI and reports.
 - Quantity names carry the unit: `mass_kg`, `span_m`, `dens_kgm3`, `temp_K`.
 
 ## Axes

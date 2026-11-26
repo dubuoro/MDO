@@ -29,7 +29,7 @@ Use the project `.venv` (setup in `README.md`): `.venv/Scripts/python -m pytest`
 4. **"Verified"** means the code does what was intended; **"validated"** means a numerical comparison against a reference (AVL/XFLR5, manufacturer data, previous team aircraft, test). `data/reference_dummy/` is smoke/regression data, never validation.
 5. **Check the installed API** of `aerosandbox`, `neuralfoil`, `jsbsim` and `pymoo` before using it; versions are pinned in `requirements.txt` plus lockfile.
 6. **Reproducibility:** fixed, recorded seeds; every result stores code, library, catalog, regulation, scoring ruleset and `k_factors` versions.
-7. **Regulation JSON stays `status: "provisional"`** until the target edition is published and confirmed; its results are never presented as final.
+7. **The regulation file stays `status: "provisional"`** until the target edition is published and confirmed; its results are never presented as final.
 8. **Every milestone ends with a runnable command** that produces an artifact. Build M0/M1 on `reference_dummy` first; code before more specification.
 
 ## Code invariants
@@ -40,7 +40,7 @@ Use the project `.venv` (setup in `README.md`): `.venv/Scripts/python -m pytest`
 - Numba/NumPy kernels take scalars and arrays only; Pydantic objects are built once, at the end of an evaluation.
 - `core/` never imports UI libraries.
 - The optimizer only ever sees finite values (`F_CUT`, never NaN/inf); only `hard` constraints enter `G`, normalized and dimensionless.
-- No `eval()`: formulas are versioned Python, JSON holds parameters.
+- No `eval()`: formulas are versioned Python, data files hold parameters (hand-edited ones in TOML).
 - Windows `spawn` compatible: every entry point has an `if __name__ == "__main__":` guard.
 
 ## Where to read before working

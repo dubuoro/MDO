@@ -1,0 +1,66 @@
+# SAE BRASIL AeroDesign 2027, Regular class. PROVISIONAL.
+#
+# The 2027 regulation is not published yet. Every value below comes from the 2026
+# regulation, Rev02 (2026-06-28), Portuguese edition:
+#   https://www.aeroct.com.br/documents/modules/main/Regulamento_SAE_BRASIL_AeroDesign_2026_Rev02_PT.pdf
+#   sha256 63e543ee610db5eb913a7aac2bcd014891e77b08d9b23d3b61bb9e75f5210268
+# The cited sections read the same in the official Rev01:
+#   https://arquivos.saebrasil.org.br/2026/AeroDesign/Regulamento_SAE_BRASIL_AeroDesign_2026_Rev01_PT.pdf
+# Section and equation numbers refer to that regulation.
+
+edition = 2027
+status = "provisional"
+scoring_ruleset = "sae_regular_2027"
+todo_confirmar = ["scoring_ruleset", "scoring_params"]
+
+[scoring_params]
+# 7.2, R[7.2.0.1]: dimension penalty P_D and power penalty P_P, per flight round.
+span_limit_m = 4.0
+span_penalty_per_m = 100.0
+span_excess_threshold_m = 0.050  # a larger excess adds the extra penalty
+span_extra_penalty = 20.0
+power_limit_W = 600.0
+power_penalty_per_W = 0.5
+
+# 7.6: heavier aircraft are scored as if payload = limit - empty weight.
+mtow_limit_kg = 20.0
+
+# 10.2.1: minimum payload of a valid flight.
+payload_min_kg = 5.0
+
+# 7.7.1, eq. 7.2: structural efficiency points, factor * payload / empty weight.
+efficiency_factor = 50.0
+
+# 7.7.2, eq. 7.3: empty weight prediction factor (FPV).
+fpv_max = 1.10
+fpv_gain = 15.0
+fpv_min = 0.80
+
+# 7.7.3, eq. 7.4: report factor (FPR).
+fpr_max = 1.00
+fpr_base = 0.50
+fpr_gain = 0.75
+report_score_max = 185.0
+
+# 7.7.4, eq. 7.5: lifting surfaces N and span b [m].
+surfaces_polynomial = [0.185, -0.775, 1.81]  # N^2, N, constant
+surfaces_max = 3.0
+span_decay_base = 1.15  # raised to -b
+
+# 7.7.5, eq. 7.6: payload prediction accuracy points.
+accuracy_max = 30.0
+accuracy_gain = 830.0
+accuracy_exponent = 1.75
+
+# 7.7.6, eq. 7.7: bonus for stopping inside the runway, factor * payload / empty weight.
+stop_bonus_factor = 2.0
+
+# 7.7.7, eq. 7.8: payload removal bonus. R[7.7.7.1]: a longer removal voids the flight.
+removal_bonus_max = 20.0
+removal_full_bonus_time_s = 20.0
+removal_gain = 6.324
+removal_time_max_s = 600.0
+
+# 7.7.8, eq. 7.9: one-off reliability bonus; the gain is inside the square.
+reliability_bonus_max = 20.0
+reliability_gain = 5.0
