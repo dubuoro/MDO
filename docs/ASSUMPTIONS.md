@@ -23,4 +23,4 @@ Every `TODO_CONFIRMAR` in code or data gets a row here. A row closes when the va
 | 17 | `np_err_tol`, minimum mode damping, spiral time-to-double | — | M2 |
 | 18 | `Re_min_valid` per airfoil (sourced), usable battery discharge fraction | — | M2 / M3 |
 | 19 | JSBSim axis convention, structural frame, sign of Ixz | — | M7 |
-| 20 | Python version (not stated in the spec) | — | M0 |
+| 20 | Python version (not stated in the spec) | **Closed 2026-11-26:** 3.13 (`.python-version`); the pinned stack installs and passes `tests/test_environment.py` on Windows | M0 |

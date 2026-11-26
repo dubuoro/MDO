@@ -17,6 +17,10 @@ Everything in the repository is **English**: code, identifiers, comments, docs, 
 - Commits follow **Conventional Commits** with a brief description: `type(scope): description`, e.g. `feat(aero): add polar cache`. Types: `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`, `ci`, `chore`.
 - Commit messages, PRs and issues describe the change only: no mention of Claude or AI tooling, no `Co-Authored-By` trailer, no "Generated with" footer.
 
+## Commands
+
+Use the project `.venv` (setup in `README.md`): `.venv/Scripts/python -m pytest`, `.venv/Scripts/ruff check .`, `.venv/Scripts/ruff format --check .`.
+
 ## Hard rules
 
 1. **No invented data.** Regulation values, scoring formulas, catalog data and empirical coefficients come from a cited source. When one is missing, add an explicit `TODO_CONFIRMAR` field with a clearly marked provisional value and log it in `docs/ASSUMPTIONS.md`.

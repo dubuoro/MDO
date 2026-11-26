@@ -6,7 +6,25 @@ A local, CPU-only Python workbench, free of commercial licenses.
 
 ## Status
 
-Planning. The specification and architecture are written; there is no code yet. Work starts at [M0 — Foundation and measurement](docs/phases/phase-1-competition-mvp/m0-foundation.md).
+Early development. The specification, architecture and project skeleton are in place; no physics or optimization code yet. Current milestone: [M0 — Foundation and measurement](docs/phases/phase-1-competition-mvp/m0-foundation.md).
+
+## Setup
+
+Requires Python 3.13.
+
+```powershell
+py -3.13 -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install --require-hashes -r requirements.lock
+pytest
+ruff check .
+```
+
+To change a dependency, edit `requirements.txt` and regenerate the lockfile with [uv](https://docs.astral.sh/uv/):
+
+```powershell
+uv pip compile --universal --python-version 3.13 --generate-hashes requirements.txt -o requirements.lock
+```
 
 ## Goals
 
@@ -25,7 +43,7 @@ Planning. The specification and architecture are written; there is no code yet. 
 
 Details in [project phases](docs/phases/README.md).
 
-## Planned stack
+## Stack
 
 Python with `pymoo`, `AeroSandbox`, `NeuralFoil`, `numba`, `pydantic`, SQLite/Parquet and `Plotly`. `jsbsim` is used from M7.
 
