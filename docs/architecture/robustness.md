@@ -8,7 +8,7 @@ Psychrometric model (T in K, RH 0–1, P in Pa): saturation pressure `e_s(T)`, p
 
 ## Scenarios
 
-At least two operating points in a `ScenarioSet` (e.g. A: 18 °C / 50% RH; B: 34 °C / 75% RH at field altitude), declared in °C/% in JSON and converted at the boundary. Field altitude and typical weather: `TODO_CONFIRMAR`.
+At least two operating points in a `ScenarioSet` (e.g. A: 18 °C / 50% RH; B: 34 °C / 75% RH at field altitude), declared in °C/% in TOML and converted at the boundary. Field altitude and typical weather: `TODO_CONFIRMAR`.
 
 ## Uncertainty (`uncertainty.py`)
 

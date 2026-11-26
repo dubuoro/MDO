@@ -31,7 +31,7 @@ A local, license-free Python CAE workbench replacing static conceptual sizing fo
 | Continuous normalized penalties | A violation is a dimensionless magnitude, never a boolean. |
 | Soft stays out of `G` | Soft items go to `EvalResult.warnings`, optionally a documented additive penalty. |
 | Finite values only | Cut candidates get `F_CUT`. |
-| No code in data | Formulas in Python, parameters in JSON. |
+| No code in data | Formulas in Python, parameters in data files. |
 | Surrogate only filters | Optional; nothing reaches the final Pareto without real physics. |
 | Versioned two-level cache | Designs are quantized before evaluation. |
 | Explicit uncertainty | Poorly known parameters are distributions. |
@@ -52,7 +52,7 @@ A local, license-free Python CAE workbench replacing static conceptual sizing fo
 | Calibration | `scipy.optimize`, `emcee` |
 | Visualization | `Plotly` (required), `PyVista` (optional) |
 | UI (M8) | `NiceGUI` or `PySide6` |
-| Persistence | SQLite (WAL), Parquet, JSON/YAML |
+| Persistence | SQLite (WAL), Parquet, TOML (hand-edited), JSON (generated) |
 | Quality | `pytest`, `ruff`, `mypy` (optional), CI |
 | Optional exports | `.avl`, `.dat`, JSBSim XML, `openvsp` |
 

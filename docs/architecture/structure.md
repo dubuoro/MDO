@@ -17,7 +17,7 @@ Target layout, relative to the repository root. Create files when their mileston
 │   ├── DECISIONS.md         # decisions and spec inconsistencies
 │   └── models/              # one .md per module: equations, assumptions, limits
 ├── data/
-│   ├── regulations/         # one versioned JSON per edition (e.g. 2027.json) with a status field
+│   ├── regulations/         # one versioned TOML per edition (e.g. 2027.toml) with a status field
 │   ├── airfoils/            # candidate .dat files + metadata (Re_min_valid, validation source)
 │   ├── catalog/             # motors, batteries, propellers (APC + bench), servos, materials (E, G, σ_allow); source/date
 │   ├── reference_dummy/     # generic aircraft for smoke and regression tests
