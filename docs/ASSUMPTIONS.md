@@ -1,0 +1,26 @@
+# Assumptions and open items
+
+Every `TODO_CONFIRMAR` in code or data gets a row here. A row closes when the value has a cited source.
+
+| # | Open item | Provisional value | Needed by |
+|---|---|---|---|
+| 1 | Target edition (2026 or 2027) and whether its regulation is published | regulation `status: "provisional"` | M0 |
+| 2 | Flight score formula and zero-score conditions | synthetic golden cases | M0 |
+| 3 | Runway, power/current, dimension and weight limits | — | M1 |
+| 4 | Mission format (laps, time, legs, `N_laps`), landing distance and approach speed (`k_app`) | — | M3 |
+| 5 | Field altitude, temperature, humidity | examples: 18 °C / 50%, 34 °C / 75% | M1 |
+| 6 | Historical weights and flights (`N_hist`) | `uncalibrated` | M4 |
+| 7 | Available test equipment (thrust bench, pendulum, Pitot, GPS, stiffness rig) | — | M3 |
+| 8 | Gear ranges and SM envelope | tip-back 12–16°, turnover < 55°, SM 6–15% nominal, 3–20% other load cases | M1 |
+| 9 | CPU and operating system | — | M0 |
+| 10 | Real motor/propeller/battery/servo/material data (files and versions) | `reference_dummy` | M3 |
+| 11 | Static stiffness test results (EI, GJ) | nominal from `spar_sizing`, ±50% prior | M9 |
+| 12 | Worst-corner values (CLmax, thrust, μ, mass tolerance) | — | M5b |
+| 13 | Objective mode A or B | — | end of M1 |
+| 14 | Reduced MC `N_loop` and quantile q | 64, P90 | M3 |
+| 15 | `n_max`, safety factor, landing sink rate, admissible materials | — | M4 |
+| 16 | Flaps allowed? Deflection and size limits | — | M2 |
+| 17 | `np_err_tol`, minimum mode damping, spiral time-to-double | — | M2 |
+| 18 | `Re_min_valid` per airfoil (sourced), usable battery discharge fraction | — | M2 / M3 |
+| 19 | JSBSim axis convention, structural frame, sign of Ixz | — | M7 |
+| 20 | Python version (not stated in the spec) | — | M0 |
