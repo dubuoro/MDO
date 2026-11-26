@@ -4,7 +4,10 @@ Target layout, relative to the repository root. Create files when their mileston
 
 ```text
 ├── main.py                  # CLI (batch), later the UI launcher
-├── requirements.txt         # pinned versions + lockfile
+├── requirements.txt         # pinned direct dependencies
+├── requirements.lock        # full lockfile with hashes
+├── pyproject.toml           # pytest and ruff settings
+├── .python-version
 ├── PROJECT_SPECS.md
 ├── docs/
 │   ├── architecture/
