@@ -179,7 +179,7 @@ class ResolvedDesign(Model):
 
 class ConstraintResult(Model):
     name: Name
-    # None when the stage was not reached: only the sentinel violation exists.
+    # None when not computed (stage not reached) or not finite: sentinel violation.
     value: float | None = None
     limit: float | None = None
     violation: float
@@ -192,6 +192,7 @@ class Versions(Model):
     regulation: Name
     scoring_ruleset: Name
     k_factors: Name
+    aircraft_data: Name
 
 
 class ScenarioResult(Model):

@@ -78,6 +78,7 @@ def eval_result():
             regulation="r",
             scoring_ruleset="s",
             k_factors="k",
+            aircraft_data="d",
         ),
         constraints=[
             ConstraintResult(name="takeoff", value=55.0, limit=50.0, violation=0.1)

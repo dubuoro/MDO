@@ -11,7 +11,7 @@ Every `TODO_CONFIRMAR` in code or data gets a row here. A row closes when the va
 | 5 | Field altitude, temperature, humidity | altitude about 600 m, São José dos Campos (engineer, 2026-11-26); temperature and humidity examples: 18 °C / 50%, 34 °C / 75% | M1 |
 | 6 | Historical weights and flights (`N_hist`) | `uncalibrated`; component estimates for the 2026 aircraft in `data/history/2026.toml`, a weighed breakdown is still missing | M4 |
 | 7 | Available test equipment (thrust bench, pendulum, Pitot, GPS, stiffness rig) | — | M3 |
-| 8 | Gear ranges and SM envelope | tip-back 12–16°, turnover < 55°, SM 6–15% nominal, 3–20% other load cases | M1 |
+| 8 | Gear ranges and SM envelope | tip-back 12–16°, turnover < 55°, SM 6–15% nominal, 3–20% other load cases; M1 imposes 9% (spec range 6–15%, team 5–12%) | M1 |
 | 9 | CPU and operating system | **Closed 2026-11-26:** Intel i7-7700HQ (4 cores, 8 threads), 16 GB, Windows 11; timings in `docs/benchmarks/m0-library-timings.md` | M0 |
 | 10 | Real motor/propeller/battery/servo/material data (files and versions) | team's motors, propellers and servos in `data/catalog/` (2026-11-26); batteries synthetic; materials pending (M4) | M3 |
 | 11 | Static stiffness test results (EI, GJ) | nominal from `spar_sizing`, ±50% prior | M9 |
@@ -33,3 +33,4 @@ Every `TODO_CONFIRMAR` in code or data gets a row here. A row closes when the va
 | 27 | Conflicts and gaps in the 2026 aircraft data: empty mass (3.28 vs 3.761 kg; 3.761 used), CD0 (0.052 vs 0.16), horizontal tail area (0.27 vs 0.242 m²), electrical mass (1.278 vs 1.447 kg, no propeller), thrust reference density (1.1081 kg/m³ assumed), telemetry flight mass, loaded mass of about 9 kg (not weighed) | values and flags in `data/history/2026.toml` | M1 |
 | 28 | Maximum transport section length and the mass of wing joints | not modelled: long spans are optimistic | M4 |
 | 29 | Take-off method factors: lift-off 1.1 and transition 1.15 times stall speed, load factor 1.19, transition lift 0.824 of CLmax, 1 s rotation | values of the 2026 performance report (pp. 17–20) | M3 |
+| 30 | Take-off runway margin and minimum tail volumes | margin 5 %; vertical ≥ 0.07 (0.045 handled badly in flight, 0.075 well; engineer, 2026-11-26); horizontal ≥ 0.647 (tail flown in 2026, as the team reports it; its requirement allows 0.35, but nothing checks trim or rotation before M4; engineer, 2026-11-26) | M1 |
