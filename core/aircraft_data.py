@@ -52,6 +52,12 @@ class Drag(Block):
     cd0: float = Field(gt=0)  # whole aircraft, on the wing area
 
 
+class Stability(Block):
+    tail_efficiency: float = Field(gt=0, le=1)  # dynamic pressure ratio at the tail
+    # Forward shift of the neutral point by the fuselage, as a fraction of the MAC.
+    fuselage_np_shift: float = Field(ge=0)
+
+
 class Structure(Block):
     """Component masses of the aircraft described by `design`."""
 
@@ -100,6 +106,7 @@ class AircraftData(Model):
     friction: Friction
     wing_lift: WingLift
     drag: Drag
+    stability: Stability
     structure: Structure
     equipment: Equipment
     design_point: DesignPoint

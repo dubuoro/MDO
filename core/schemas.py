@@ -78,6 +78,7 @@ class AircraftDesign(Model):
     rect_fraction: float = Field(ge=0, le=1)
     wing_incidence_rad: float
     htail_area_m2: float = Field(gt=0)
+    htail_aspect_ratio: float = Field(gt=0)  # fixed in M1
     vtail_area_m2: float = Field(gt=0)
     tail_arm_m: float = Field(gt=0)  # wing to tail aerodynamic centres
     # Design variable in objective mode A; None while the payload is an output.
@@ -163,7 +164,7 @@ class MassProperties(Model):
 
 
 class ResolvedDesign(Model):
-    x_bat_m: float
+    x_bat_m: float | None = None  # None until component positions exist (M4)
     payload_kg: float = Field(ge=0)
     mtow_kg: float = Field(gt=0)
     empty_mass_kg: float = Field(gt=0)

@@ -40,6 +40,7 @@ Target layout, relative to the repository root. Create files when their mileston
 │   │   └── mass_balance_3d.py   # 3D components, CG, inertia, load cases, battery auto-placement
 │   ├── aerodynamics/
 │   │   ├── airfoil_db.py        # NeuralFoil + 2D polar cache by (airfoil, Re, Ncrit, flap)
+│   │   ├── polar.py             # L0 lift slope and parabolic polar
 │   │   ├── np_estimate.py       # fast X_np: analytical and coarse VLM backends
 │   │   ├── aero_model.py        # single solver (VLM + section stall), drag buildup, 3D CLmax
 │   │   ├── aero_database.py     # tables per geometry; level A cache
