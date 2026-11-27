@@ -44,6 +44,13 @@ class Friction(Block):
     wet: float = Field(gt=0)
 
 
+class GroundAttitude(Block):
+    """The aircraft rolling, at the incidence of `design`."""
+
+    cl_ground: float
+    wing_height_m: float = Field(gt=0)
+
+
 class WingLift(Block):
     clmax: float = Field(gt=0)  # of the three-dimensional wing
 
@@ -104,6 +111,7 @@ class AircraftData(Model):
     design_origin: Block
     thrust: Thrust
     friction: Friction
+    ground: GroundAttitude
     wing_lift: WingLift
     drag: Drag
     stability: Stability

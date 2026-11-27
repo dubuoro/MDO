@@ -25,6 +25,9 @@ nature = "measured"
 c0_N = 41.079
 c1_N_per_mps = -0.688
 c2_N_per_mps2 = -0.0271
+# Reference density not reported: the density of the report's take-off calculation (p. 14)
+# is assumed, which is how that calculation uses these coefficients.
+reference_density_kgm3 = 1.1081
 todo_confirmar = ["reference_density_kgm3"]
 source = { kind = "team", document = "2026 prototype data workbook, performance sheet; performance report p. 11", accessed = 2026-11-26 }
 
@@ -33,6 +36,12 @@ nature = "measured"  # coast-down test
 dry = 0.014
 wet = 0.012
 source = { kind = "team", document = "2026 performance report, p. 12", accessed = 2026-11-26 }
+
+[ground]
+nature = "computed"
+cl_ground = 0.8667  # level fuselage
+wing_height_m = 0.227
+source = { kind = "team", document = "2026 performance report, p. 17; aerodynamics report, p. 31", accessed = 2026-11-26 }
 
 # Scale model (1:3.4375) in a wind tunnel, Re about 2.5e5. The report prints 2.135.
 [wing_lift]

@@ -16,6 +16,7 @@ BLOCKS = (
     "design_origin",
     "thrust",
     "friction",
+    "ground",
     "wing_lift",
     "drag",
     "stability",
