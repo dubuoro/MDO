@@ -1,0 +1,41 @@
+# SYNTHETIC generic Regular class aircraft for smoke and regression tests. NOT validation.
+# Components come from data/catalog/. Wing and tail geometry arrive in M1 (D020).
+
+synthetic = true
+motor = "scorpion-sii-4035-250"
+propeller = "apc-22x12e"
+battery = "generic-6s"
+control_battery = "generic-2s"
+servo = "savox-sc0252mg-plus"
+
+[design]
+topology = "mono_high"
+
+# Field at about 600 m; temperature and humidity are the spec's examples.
+[[scenarios.scenarios]]
+name = "cold_dense"
+temp_degC = 18
+rel_humidity_pct = 50
+altitude_m = 600
+
+[[scenarios.scenarios]]
+name = "hot_humid"
+temp_degC = 34
+rel_humidity_pct = 75
+altitude_m = 600
+
+# Invented payloads and bay position.
+[[load_cases]]
+name = "full"
+payload_kg = 10.0
+x_payload_m = 0.35
+
+[[load_cases]]
+name = "partial"
+payload_kg = 5.0
+x_payload_m = 0.35
+
+[[load_cases]]
+name = "empty"
+payload_kg = 0.0
+x_payload_m = 0.35

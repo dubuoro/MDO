@@ -1,0 +1,42 @@
+# Motors used by the team (engineer, 2026-11-26).
+
+[[motors]]
+id = "scorpion-sii-4035-250"
+brand = "Scorpion"
+model = "SII-4035-250KV"
+kv_rpm_per_V = 250
+resistance_ohm = 0.037
+no_load_current_A = 0.69
+no_load_voltage_V = 10
+max_current_A = 65
+max_power_W = 2700
+mass_g = 450
+max_cells = 12
+# Peak ratings are not on the product page.
+todo_confirmar = ["peak_current_A", "peak_power_W", "peak_duration_s"]
+source = { kind = "manufacturer", document = "Scorpion product page, specifications", url = "https://www.scorpionsystem.com/catalog/aeroplane/motors_1/sii-40/SII-4035-250", accessed = 2026-11-26 }
+
+[[motors]]
+id = "tmotor-mn7005-kv230"
+brand = "T-Motor"
+model = "MN7005 KV230"
+kv_rpm_per_V = 230
+resistance_ohm = 0.071  # including cables
+no_load_current_A = 0.9
+no_load_voltage_V = 22
+peak_current_A = 28
+peak_power_W = 700
+peak_duration_s = 180
+mass_g = 188  # including cables
+# The manufacturer's site refuses automated access: confirm against its datasheet.
+# No continuous ratings were found.
+todo_confirmar = [
+    "resistance_ohm",
+    "no_load_current_A",
+    "peak_current_A",
+    "peak_power_W",
+    "max_current_A",
+    "max_power_W",
+    "max_cells",
+]
+source = { kind = "retailer", document = "UAV Marketplace listing, T-Motors MN7005-KV230", url = "https://www.uavmarketplace.in/products/t-motors-mn7005-kv230/895789000017087311", accessed = 2026-11-26 }

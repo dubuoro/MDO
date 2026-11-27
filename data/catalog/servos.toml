@@ -1,0 +1,107 @@
+# Servos available to the team (engineer, 2026-11-26).
+# Retailer and distributor values should be confirmed against a datasheet or a bench test.
+
+[[servos]]
+id = "powerhd-1501mg"
+brand = "Power HD"
+model = "HD-1501MG"
+mass_g = 60
+ratings = [
+    { voltage_V = 4.8, stall_torque_kgf_cm = 15.5, speed_s_per_60deg = 0.16 },
+    { voltage_V = 6.0, stall_torque_kgf_cm = 17.0, speed_s_per_60deg = 0.14 },
+]
+source = { kind = "distributor", document = "Pololu item 1057, specs", url = "https://www.pololu.com/product/1057/specs", accessed = 2026-11-26 }
+
+[[servos]]
+id = "towerpro-mg995"
+brand = "Tower Pro"
+model = "MG995"
+mass_g = 55
+# The page's text gives 0.19 s at 4.8 V; its table gives 0.17 s.
+ratings = [
+    { voltage_V = 4.8, stall_torque_kgf_cm = 9.4, speed_s_per_60deg = 0.19 },
+    { voltage_V = 6.0, stall_torque_kgf_cm = 11.0, speed_s_per_60deg = 0.15 },
+]
+todo_confirmar = ["ratings"]
+source = { kind = "manufacturer", document = "Tower Pro MG995 product page", url = "https://www.towerpro.com.tw/product/mg995/", accessed = 2026-11-26 }
+
+[[servos]]
+id = "futaba-s3004"
+brand = "Futaba"
+model = "S3004"
+mass_g = 37.2
+ratings = [
+    { voltage_V = 4.8, stall_torque_kgf_cm = 3.2, speed_s_per_60deg = 0.23 },
+    { voltage_V = 6.0, stall_torque_kgf_cm = 4.1, speed_s_per_60deg = 0.19 },
+]
+source = { kind = "retailer", document = "RC Superstore listing, S3004", url = "https://rcsuperstore.com/futaba-s3004-standard-ball-bearing-servo", accessed = 2026-11-26 }
+
+[[servos]]
+id = "futaba-s3003"
+brand = "Futaba"
+model = "S3003"
+mass_g = 37
+ratings = [
+    { voltage_V = 4.8, stall_torque_kgf_cm = 3.2, speed_s_per_60deg = 0.23 },
+    { voltage_V = 6.0, stall_torque_kgf_cm = 4.1, speed_s_per_60deg = 0.19 },
+]
+source = { kind = "retailer", document = "RCJaz listing, S3003", url = "https://www.rcjaz.com/futaba-s3003-servo-digital-standard-p-90002277.html", accessed = 2026-11-26 }
+
+[[servos]]
+id = "savox-sc0252mg-plus"
+brand = "Savox"
+model = "SC-0252MG+"  # the team listed "SC 0252MG"; this datasheet is the "+" revision
+mass_g = 49
+ratings = [
+    { voltage_V = 4.8, stall_torque_kgf_cm = 7.2, speed_s_per_60deg = 0.23 },
+    { voltage_V = 6.0, stall_torque_kgf_cm = 10.5, speed_s_per_60deg = 0.19 },
+]
+todo_confirmar = ["model"]
+source = { kind = "distributor", document = "CML Distribution data sheet, SAV SC0252MG+", url = "https://www.cmldistribution.co.uk/product/SAV-SC0252MG+/files/SAV-SC0252MGP%20Data%20Sheet.pdf", accessed = 2026-11-26 }
+
+[[servos]]
+id = "savox-sh0255mg-plus"
+brand = "Savox"
+model = "SH-0255MG+"  # the team listed "SH 0255MG"; this datasheet is the "+" revision
+mass_g = 16
+ratings = [
+    { voltage_V = 4.8, stall_torque_kgf_cm = 3.1, speed_s_per_60deg = 0.16 },
+    { voltage_V = 6.0, stall_torque_kgf_cm = 3.9, speed_s_per_60deg = 0.13 },
+]
+todo_confirmar = ["model"]
+source = { kind = "distributor", document = "CML Distribution data sheet, SAV SH0255MG+", url = "https://www.cmldistribution.co.uk/product/SAV-SH0255MG+/files/SAV-SH0255MP%20Data%20Sheet.pdf", accessed = 2026-11-26 }
+
+[[servos]]
+id = "corona-ds843mg"
+brand = "Corona"
+model = "DS-843MG"
+mass_g = 8.5  # other listings give 11.5 g with the lead
+# The listing gives ranges "at 6 V" (4.0-4.8 kg, 0.12-0.10 s): the lower performance
+# is kept until a datasheet resolves them.
+ratings = [{ voltage_V = 6.0, stall_torque_kgf_cm = 4.0, speed_s_per_60deg = 0.12 }]
+todo_confirmar = ["ratings", "mass_kg"]
+source = { kind = "retailer", document = "RC Life listing, DS-843MG", url = "https://rclife.co.uk/product/corona-ds-843mg-servo-8-5g/", accessed = 2026-11-26 }
+
+[[servos]]
+id = "corona-ds939mg"
+brand = "Corona"
+model = "DS-939MG"
+mass_g = 12.5
+ratings = [
+    { voltage_V = 4.8, stall_torque_kgf_cm = 2.5, speed_s_per_60deg = 0.14 },
+    { voltage_V = 6.0, stall_torque_kgf_cm = 2.7, speed_s_per_60deg = 0.13 },
+]
+source = { kind = "retailer", document = "RC Life listing, DS-939MG", url = "https://rclife.co.uk/product/corona-939mg-digital-metal-gear-servo-12-5g/", accessed = 2026-11-26 }
+
+[[servos]]
+id = "gxservo-qy3225mg"
+brand = "GXservo"
+model = "QY3225MG"
+mass_g = 60  # excluding accessories
+# The listing does not tie each speed to a voltage; its table order is assumed.
+ratings = [
+    { voltage_V = 6.0, stall_torque_kgf_cm = 22.0, speed_s_per_60deg = 0.20 },
+    { voltage_V = 7.4, stall_torque_kgf_cm = 25.0, speed_s_per_60deg = 0.18 },
+]
+todo_confirmar = ["ratings"]
+source = { kind = "retailer", document = "RCBuying listing, GXservo QY3225MG", url = "https://rcbuying.com/?p=49784", accessed = 2026-11-26 }
