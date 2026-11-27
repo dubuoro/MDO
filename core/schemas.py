@@ -54,8 +54,10 @@ class Scenario(Model):
     name: Name
     temp_K: float = Field(gt=0)
     rel_humidity: float = Field(ge=0, le=1)
-    altitude_m: float
+    altitude_m: float = Field(le=11000)  # troposphere, see docs/models/atmosphere.md
+    # Wind components at the reference height; headwind negative means tailwind.
     headwind_mps: float = 0.0
+    crosswind_mps: float = 0.0  # positive from the left
 
     @model_validator(mode="before")
     @classmethod
