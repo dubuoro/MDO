@@ -1,5 +1,5 @@
 # SYNTHETIC generic Regular class aircraft for smoke and regression tests. NOT validation.
-# Components come from data/catalog/. Wing and tail geometry arrive in M1 (D020).
+# Components come from data/catalog/; geometry and model parameters are in model.toml.
 
 synthetic = true
 motor = "scorpion-sii-4035-250"
@@ -7,9 +7,6 @@ propeller = "apc-22x12e"
 battery = "generic-6s"
 control_battery = "generic-2s"
 servo = "savox-sc0252mg-plus"
-
-[design]
-topology = "mono_high"
 
 # Field at about 600 m; temperature and humidity are the spec's examples.
 [[scenarios.scenarios]]

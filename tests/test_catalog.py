@@ -143,7 +143,6 @@ def test_duplicate_ids_are_rejected(tmp_path):
 def test_reference_aircraft_loads_against_the_catalog():
     reference = load_reference(DATA / "reference_dummy" / "aircraft.toml", CATALOG)
     assert reference.synthetic
-    assert reference.design.topology == "mono_high"
     assert [s.altitude_m for s in reference.scenarios.scenarios] == [600.0, 600.0]
     assert [case.name for case in reference.load_cases] == ["full", "partial", "empty"]
 

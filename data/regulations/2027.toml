@@ -11,22 +11,22 @@
 edition = 2027
 status = "provisional"
 scoring_ruleset = "sae_regular_2027"
-todo_confirmar = ["scoring_ruleset", "scoring_params"]
+todo_confirmar = ["scoring_ruleset", "scoring_params", "limits"]
+
+[limits]
+span_max_m = 4.0  # R[7.2.0.1]
+power_max_W = 600.0  # R[7.2.0.1], peak measured in flight
+mtow_max_kg = 20.0  # R[7.6.0.1]: heavier aircraft are scored as if at the limit
+payload_min_kg = 5.0  # R[10.2.1.1]
+takeoff_distance_max_m = 55.0  # R[7.8.0.1], obstacle at the end of the runway
+obstacle_height_m = 0.9  # R[7.8.0.1]
 
 [scoring_params]
 # 7.2, R[7.2.0.1]: dimension penalty P_D and power penalty P_P, per flight round.
-span_limit_m = 4.0
 span_penalty_per_m = 100.0
 span_excess_threshold_m = 0.050  # a larger excess adds the extra penalty
 span_extra_penalty = 20.0
-power_limit_W = 600.0
 power_penalty_per_W = 0.5
-
-# 7.6: heavier aircraft are scored as if payload = limit - empty weight.
-mtow_limit_kg = 20.0
-
-# 10.2.1: minimum payload of a valid flight.
-payload_min_kg = 5.0
 
 # 7.7.1, eq. 7.2: structural efficiency points, factor * payload / empty weight.
 efficiency_factor = 50.0

@@ -183,6 +183,14 @@ def test_misspelled_or_missing_parameters_are_rejected():
         load_ruleset(Regulation.model_validate({**data, "scoring_params": params}))
 
 
+def test_limits_have_a_single_source():
+    data = regulation().model_dump()
+    data["limits"] = {**data["limits"], "span_max_m": 3.0}
+    ruleset = load_ruleset(Regulation.model_validate(data))
+    result = ruleset.score(RoundInputs(**{**BASE, "span_m": 3.03}))
+    assert dict(result.terms)["dimension_penalty"] == pytest.approx(3.0)
+
+
 def test_unknown_and_duplicate_ruleset_names_are_rejected():
     other = Regulation.model_validate(
         {**regulation().model_dump(), "scoring_ruleset": "sae_regular_1999"}

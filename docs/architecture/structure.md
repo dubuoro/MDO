@@ -27,6 +27,8 @@ Target layout, relative to the repository root. Create files when their mileston
 ├── benchmarks/              # timing scripts; reports go to docs/benchmarks/
 ├── core/
 │   ├── schemas.py           # frozen Pydantic models
+│   ├── catalog.py           # component catalog loading and provenance rules
+│   ├── aircraft_data.py     # geometry and model parameters of one aircraft
 │   ├── evaluate.py          # runs the stage cascade for one candidate
 │   ├── scoring/
 │   │   ├── __init__.py      # ScoringRuleset protocol, @register_ruleset
