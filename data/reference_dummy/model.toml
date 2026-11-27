@@ -43,6 +43,11 @@ tail_boom_kg = 0.20
 tails_kg = 0.45
 landing_gear_kg = 0.25
 
+[design_point]
+nature = "synthetic"
+empty_mass_kg = 3.6
+mtow_kg = 12.0
+
 # Motor and battery masses match the components selected in aircraft.toml.
 [equipment]
 nature = "synthetic"

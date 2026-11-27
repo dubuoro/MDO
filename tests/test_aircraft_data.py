@@ -20,6 +20,7 @@ BLOCKS = (
     "drag",
     "structure",
     "equipment",
+    "design_point",
 )
 
 
@@ -61,6 +62,9 @@ def test_team_aircraft_is_sourced_and_matches_the_reports():
     items = data.equipment.items
     assert sum(item.count * item.mass_kg for item in items) == pytest.approx(1.278)
     assert data.loaded_mass.nature == "estimated"
+    point = data.design_point
+    assert (point.empty_mass_kg, point.mtow_kg) == (3.761, 13.24)
+    assert set(point.todo_confirmar) == {"empty_mass_kg", "mtow_kg"}
 
 
 def test_team_open_items_stay_flagged():

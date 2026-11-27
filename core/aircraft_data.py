@@ -72,6 +72,13 @@ class Equipment(Block):
     items: tuple[EquipmentItem, ...] = Field(min_length=1)
 
 
+class DesignPoint(Block):
+    """Masses the structure of `design` corresponds to."""
+
+    empty_mass_kg: float = Field(gt=0)
+    mtow_kg: float = Field(gt=0)
+
+
 class Telemetry(Block):
     """One recorded flight; the fields describe its take-off and landing."""
 
@@ -95,6 +102,7 @@ class AircraftData(Model):
     drag: Drag
     structure: Structure
     equipment: Equipment
+    design_point: DesignPoint
     telemetry: Telemetry | None = None
     loaded_mass: LoadedMass | None = None
 

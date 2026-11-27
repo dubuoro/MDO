@@ -30,4 +30,5 @@ Every `TODO_CONFIRMAR` in code or data gets a row here. A row closes when the va
 | 24 | Falcon propeller thrust and power data | none: not usable in propulsion until bench tested | M3 |
 | 25 | Propulsion battery packs: capacity, C rating, mass, internal resistance | synthetic 6S and 4S 5000 mAh 30C | M3 |
 | 26 | Servo revision (Savox with or without "+") and unconfirmed ratings (MG995, DS-843MG, QY3225MG) | values as flagged in `data/catalog/servos.toml` | M4 |
-| 27 | Conflicts and gaps in the 2026 aircraft data: empty mass (3.28 vs 3.761 kg), CD0 (0.052 vs 0.16), horizontal tail area (0.27 vs 0.242 m²), electrical mass (1.278 vs 1.447 kg, no propeller), thrust reference density, telemetry flight mass, loaded mass of about 9 kg (not weighed) | values and flags in `data/history/2026.toml` | M1 |
+| 27 | Conflicts and gaps in the 2026 aircraft data: empty mass (3.28 vs 3.761 kg; 3.761 used), CD0 (0.052 vs 0.16), horizontal tail area (0.27 vs 0.242 m²), electrical mass (1.278 vs 1.447 kg, no propeller), thrust reference density, telemetry flight mass, loaded mass of about 9 kg (not weighed) | values and flags in `data/history/2026.toml` | M1 |
+| 28 | Maximum transport section length and the mass of wing joints | not modelled: long spans are optimistic | M4 |
