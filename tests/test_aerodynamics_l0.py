@@ -51,11 +51,11 @@ def test_parabolic_polar():
 
 
 def test_neutral_point_by_hand():
-    # V_H = 0.572792, a_t/a_w = 0.901609, 1 - de/da = 0.414277, fuselage 0.02.
+    # V_H = 0.687351, a_t/a_w = 0.901609, 1 - de/da = 0.414277, fuselage 0.02.
     result = point()
-    assert result.mac_fraction == pytest.approx(0.422552, abs=1e-5)
+    assert result.mac_fraction == pytest.approx(0.461063, abs=1e-5)
     # Root leading edge datum, quarter-chord line unswept.
-    assert result.x_m == pytest.approx(0.204450, abs=1e-5)
+    assert result.x_m == pytest.approx(0.222182, abs=1e-5)
 
 
 def test_team_neutral_point_against_its_reports():

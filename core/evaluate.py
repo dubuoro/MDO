@@ -1,0 +1,248 @@
+"""The evaluation cascade for one candidate: evaluate(design, scenarios, fidelity).
+
+L0 runs stage 0 (cheap geometric checks) and stage 1 (mass and simplified take-off),
+with cuts between stages only.
+"""
+
+import hashlib
+import math
+from dataclasses import dataclass
+from pathlib import Path
+
+from core.aerodynamics.np_estimate import cg_for_static_margin_m, neutral_point
+from core.aircraft_data import AircraftData
+from core.environment.atmosphere import (
+    air_density_kgm3,
+    isa_pressure_Pa,
+    wind_speed_mps,
+)
+from core.geometry.parametric import Geometry, geometry
+from core.optimization.constraints import constraint_results
+from core.performance.takeoff import simulate_takeoff
+from core.schemas import (
+    AircraftDesign,
+    EvalResult,
+    FidelityLevel,
+    MassProperties,
+    Regulation,
+    ResolvedDesign,
+    ScenarioResult,
+    ScenarioSet,
+    Versions,
+)
+from core.scoring import ScoringRuleset, load_ruleset
+from core.structures.weight_sizing import MassModel, calibrate
+
+_ROOT = Path(__file__).parents[1]
+_BISECTIONS = 20  # take-off mass to about 0.01 g
+
+
+@dataclass(frozen=True)
+class Setup:
+    """Everything an evaluation needs besides the design and the scenarios."""
+
+    data: AircraftData
+    regulation: Regulation
+    mass_model: MassModel
+    ruleset: ScoringRuleset
+    versions: Versions
+    # Provisional choices: ASSUMPTIONS #8 and #30.
+    takeoff_margin: float = 0.05  # fraction of the runway kept free
+    thrust_factor: float = 1.0
+    target_static_margin: float = 0.09
+    min_vtail_volume: float = 0.07
+    min_htail_volume: float = 0.647  # the tail flown in 2026
+
+
+def _digest(*parts: bytes) -> str:
+    # Line endings differ between checkouts and must not change the version.
+    content = b"".join(part.replace(b"\r\n", b"\n") for part in parts)
+    return hashlib.sha256(content).hexdigest()[:16]
+
+
+def make_setup(data: AircraftData, regulation: Regulation, **options) -> Setup:
+    code = sorted((_ROOT / "core").rglob("*.py"))
+    versions = Versions(
+        code=_digest(*(path.read_bytes() for path in code)),
+        libraries=_digest((_ROOT / "requirements.lock").read_bytes()),
+        catalog="unused at L0",
+        regulation=_digest(regulation.model_dump_json().encode()),
+        scoring_ruleset=regulation.scoring_ruleset,
+        k_factors="none",
+        aircraft_data=_digest(data.model_dump_json().encode()),
+    )
+    return Setup(
+        data=data,
+        regulation=regulation,
+        mass_model=calibrate(data),
+        ruleset=load_ruleset(regulation),
+        versions=versions,
+        **options,
+    )
+
+
+def _warnings(setup: Setup) -> list[str]:
+    warnings = list(setup.mass_model.warnings)
+    if setup.regulation.status == "provisional":
+        warnings.append("provisional regulation")
+    open_blocks = [
+        name
+        for name in type(setup.data).model_fields
+        if getattr(getattr(setup.data, name), "todo_confirmar", ())
+    ]
+    if open_blocks:
+        warnings.append(f"aircraft data has open items: {', '.join(open_blocks)}")
+    return warnings
+
+
+def _stage_0(design: AircraftDesign, shape: Geometry, setup: Setup) -> dict:
+    return {
+        "span": (design.span_m, setup.regulation.limits.span_max_m),
+        "vtail_volume": (shape.vtail_volume, setup.min_vtail_volume),
+        "htail_volume": (shape.htail_volume, setup.min_htail_volume),
+    }
+
+
+def _conditions(scenarios: ScenarioSet, setup: Setup) -> list[tuple]:
+    """(name, air density, headwind at wing height) of each scenario."""
+    height_m = setup.data.ground.wing_height_m
+    return [
+        (
+            s.name,
+            float(
+                air_density_kgm3(
+                    s.temp_K, s.rel_humidity, isa_pressure_Pa(s.altitude_m)
+                )
+            ),
+            float(wind_speed_mps(s.headwind_mps, height_m)),
+        )
+        for s in scenarios.scenarios
+    ]
+
+
+def _takeoffs(design, mtow_kg, conditions, setup):
+    return [
+        simulate_takeoff(
+            design,
+            setup.data,
+            mass_kg=mtow_kg,
+            rho_kgm3=density,
+            headwind_mps=headwind,
+            thrust_factor=setup.thrust_factor,
+            obstacle_height_m=setup.regulation.limits.obstacle_height_m,
+        )
+        for _, density, headwind in conditions
+    ]
+
+
+def _largest_mass_kg(distance_at, low_kg: float, high_kg: float, limit_m: float):
+    """Largest take-off mass within the distance limit; low_kg if none is."""
+    if distance_at(high_kg) <= limit_m:
+        return high_kg
+    for _ in range(_BISECTIONS):
+        middle = (low_kg + high_kg) / 2
+        if distance_at(middle) <= limit_m:
+            low_kg = middle
+        else:
+            high_kg = middle
+    return low_kg
+
+
+def _stage_1(design, shape, scenarios, setup):
+    """Returns (raw constraint values, resolved design, per-scenario results)."""
+    model, limits = setup.mass_model, setup.regulation.limits
+    # Empty mass is linear in take-off mass; a slope of 1 or more never closes.
+    slope = model.empty_mass_kg(design, 1.0) - model.empty_mass_kg(design, 0.0)
+    raw = {"mass_convergence": (slope, 1.0)}
+    if slope >= 1:
+        return raw, None, []
+
+    conditions = _conditions(scenarios, setup)
+    runway_m = limits.takeoff_distance_max_m * (1 - setup.takeoff_margin)
+    if design.payload_kg is None:  # mode B: solved on the take-off mass (D006)
+        unloaded_kg = model.empty_mass_for_payload_kg(design, 0.0)
+        mtow_kg = unloaded_kg
+        if unloaded_kg < limits.mtow_max_kg:
+            mtow_kg = _largest_mass_kg(
+                lambda mass: max(
+                    t.distance_m for t in _takeoffs(design, mass, conditions, setup)
+                ),
+                unloaded_kg,
+                limits.mtow_max_kg,
+                runway_m,
+            )
+        empty_kg = model.empty_mass_kg(design, mtow_kg)
+        payload_kg = max(mtow_kg - empty_kg, 0.0)
+    else:
+        payload_kg = design.payload_kg
+        empty_kg = model.empty_mass_for_payload_kg(design, payload_kg)
+        mtow_kg = empty_kg + payload_kg
+
+    takeoffs = _takeoffs(design, mtow_kg, conditions, setup)
+    critical_m = max(t.distance_m for t in takeoffs)
+    raw |= {
+        "mtow": (mtow_kg, limits.mtow_max_kg),
+        "payload": (payload_kg, limits.payload_min_kg),
+        "takeoff": (critical_m if math.isfinite(critical_m) else None, runway_m),
+    }
+
+    # M1: the centre of gravity is imposed at the target static margin (D027).
+    x_np_m = neutral_point(design, setup.data.stability).x_m
+    x_cg_m = cg_for_static_margin_m(x_np_m, setup.target_static_margin, shape.mac_m)
+    resolved = ResolvedDesign(
+        payload_kg=payload_kg,
+        mtow_kg=mtow_kg,
+        empty_mass_kg=empty_kg,
+        cref_m=shape.mac_m,
+        mass_properties=(MassProperties(load_case="full", cg_m=(x_cg_m, 0.0, 0.0)),),
+    )
+    per_scenario = []
+    for (name, density, headwind), takeoff in zip(conditions, takeoffs, strict=True):
+        outputs = {
+            "air_density_kgm3": density,
+            "headwind_at_wing_mps": headwind,
+            "takeoff_distance_m": takeoff.distance_m,
+            "ground_roll_m": takeoff.ground_roll_m,
+            "lift_off_speed_mps": takeoff.lift_off_speed_mps,
+        }
+        per_scenario.append(
+            ScenarioResult(
+                scenario=name,
+                # Results hold finite numbers only.
+                outputs={k: v for k, v in outputs.items() if math.isfinite(v)},
+            )
+        )
+    return raw, resolved, per_scenario
+
+
+def evaluate(
+    design: AircraftDesign,
+    scenarios: ScenarioSet,
+    fidelity: FidelityLevel,
+    *,
+    setup: Setup,
+) -> EvalResult:
+    if fidelity != "L0":
+        raise NotImplementedError(f"fidelity {fidelity} arrives with M2 (L1) or later")
+    shape = geometry(design)
+    raw = _stage_0(design, shape, setup)
+    results = constraint_results(raw)
+    stage_0_failed = any(item.violation > 0 for item in results if item.name in raw)
+    resolved, per_scenario = None, []
+    if not stage_0_failed:
+        stage_raw, resolved, per_scenario = _stage_1(design, shape, scenarios, setup)
+        results = constraint_results(raw | stage_raw)
+    cut_stage = None
+    if stage_0_failed:
+        cut_stage = "0"
+    elif any(item.violation > 0 for item in results):
+        cut_stage = "1"
+    return EvalResult(
+        fidelity_level=fidelity,
+        versions=setup.versions,
+        constraints=results,
+        cut_stage=cut_stage,
+        warnings=_warnings(setup),
+        resolved=resolved,
+        per_scenario=per_scenario,
+    )

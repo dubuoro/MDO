@@ -8,9 +8,9 @@ root_chord_m = 0.50
 tip_chord_m = 0.35
 rect_fraction = 0.4
 wing_incidence_deg = 0.0
-htail_area_m2 = 0.20
+htail_area_m2 = 0.24
 htail_aspect_ratio = 3.5
-vtail_area_m2 = 0.10
+vtail_area_m2 = 0.12
 tail_arm_m = 1.2
 
 [design_origin]

@@ -34,8 +34,8 @@ def test_rectangular_then_tapered_wing():
     assert shape.wing_area_m2 == pytest.approx(0.91)  # 2 (0.5*0.4 + 0.425*0.6)
     assert shape.mac_m == pytest.approx(0.419 / 0.91)
     assert shape.aspect_ratio == pytest.approx(4.0 / 0.91)
-    assert shape.htail_volume == pytest.approx(0.2 * 1.2 / 0.419)
-    assert shape.vtail_volume == pytest.approx(0.1 * 1.2 / (0.91 * 2.0))
+    assert shape.htail_volume == pytest.approx(0.24 * 1.2 / 0.419)
+    assert shape.vtail_volume == pytest.approx(0.12 * 1.2 / (0.91 * 2.0))
 
 
 def test_team_aircraft_geometry_against_its_reports():
@@ -81,7 +81,7 @@ def test_spar_scales_with_load_span_squared_and_inverse_chord():
         {"span_m": 2.2},
         {"root_chord_m": 0.55, "tip_chord_m": 0.40},
         {"htail_area_m2": 0.25},
-        {"vtail_area_m2": 0.12},
+        {"vtail_area_m2": 0.14},
         {"tail_arm_m": 1.4},
     ],
 )
