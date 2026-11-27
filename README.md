@@ -6,7 +6,7 @@ A local, CPU-only Python workbench, free of commercial licenses.
 
 ## Status
 
-Early development. The specification, architecture and project skeleton are in place; no physics or optimization code yet. Current milestone: [M0 — Foundation and measurement](docs/phases/phase-1-competition-mvp/m0-foundation.md).
+Early development. Data schemas, the provisional 2027 scoring ruleset and the atmosphere model are in place; no optimization code yet. Current milestone: [M0 — Foundation and measurement](docs/phases/phase-1-competition-mvp/m0-foundation.md).
 
 ## Setup
 
