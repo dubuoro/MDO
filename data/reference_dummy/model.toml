@@ -1,0 +1,54 @@
+# SYNTHETIC geometry and model parameters: invented round numbers for smoke and
+# regression tests. NOT validation, and not any real aircraft.
+
+[design]
+topology = "mono_high"
+span_m = 2.0
+root_chord_m = 0.50
+tip_chord_m = 0.35
+rect_fraction = 0.4
+wing_incidence_deg = 0.0
+htail_area_m2 = 0.20
+vtail_area_m2 = 0.10
+tail_arm_m = 1.2
+
+[design_origin]
+nature = "synthetic"
+
+[thrust]
+nature = "synthetic"
+c0_N = 40.0
+c1_N_per_mps = -0.60
+c2_N_per_mps2 = -0.020
+reference_density_kgm3 = 1.225
+
+[friction]
+nature = "synthetic"
+dry = 0.020
+wet = 0.015
+
+[wing_lift]
+nature = "synthetic"
+clmax = 2.0
+
+[drag]
+nature = "synthetic"
+cd0 = 0.060
+
+[structure]
+nature = "synthetic"
+wing_spar_kg = 0.35
+wing_ribs_kg = 0.40
+tail_boom_kg = 0.20
+tails_kg = 0.45
+landing_gear_kg = 0.25
+
+# Motor and battery masses match the components selected in aircraft.toml.
+[equipment]
+nature = "synthetic"
+items = [
+    { name = "motor", count = 1, mass_kg = 0.45 },
+    { name = "propulsion battery", count = 1, mass_kg = 0.75 },
+    { name = "speed controller", count = 1, mass_kg = 0.07 },
+    { name = "other electronics", count = 1, mass_kg = 0.30 },
+]

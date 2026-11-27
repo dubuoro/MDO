@@ -6,19 +6,15 @@ Interpretations not spelled out by the regulation: D016-D018 in docs/DECISIONS.m
 
 from pydantic import Field
 
-from core.schemas import Model
+from core.schemas import Limits, Model
 from core.scoring import ScoreBreakdown, register_ruleset
 
 
 class Params(Model):
-    span_limit_m: float
     span_penalty_per_m: float
     span_excess_threshold_m: float
     span_extra_penalty: float
-    power_limit_W: float
     power_penalty_per_W: float
-    mtow_limit_kg: float
-    payload_min_kg: float
     efficiency_factor: float
     fpv_max: float
     fpv_gain: float
@@ -62,12 +58,15 @@ class RoundInputs(Model):
 
 @register_ruleset("sae_regular_2027")
 class SaeRegular2027:
-    def __init__(self, params: dict):
+    def __init__(self, params: dict, limits: Limits):
         self.params = Params.model_validate(params)
+        self.limits = limits
 
     def _design_terms(self, payload_kg, empty_mass_kg, span_m, lifting_surfaces):
         p = self.params
-        scored_payload_kg = max(0.0, min(payload_kg, p.mtow_limit_kg - empty_mass_kg))
+        scored_payload_kg = max(
+            0.0, min(payload_kg, self.limits.mtow_max_kg - empty_mass_kg)
+        )
         ratio = scored_payload_kg / empty_mass_kg
         n = min(lifting_surfaces, p.surfaces_max)
         a, b, c = p.surfaces_polynomial
@@ -126,11 +125,11 @@ class SaeRegular2027:
             loss = p.removal_gain * (time_s - p.removal_full_bonus_time_s) ** 0.5
             terms["removal_bonus"] = max(0.0, p.removal_bonus_max - loss)
 
-        excess_m = max(0.0, inputs.span_m - p.span_limit_m)
+        excess_m = max(0.0, inputs.span_m - self.limits.span_max_m)
         extra = p.span_extra_penalty if excess_m > p.span_excess_threshold_m else 0.0
         terms["dimension_penalty"] = p.span_penalty_per_m * excess_m + extra
         terms["power_penalty"] = p.power_penalty_per_W * max(
-            0.0, inputs.power_W - p.power_limit_W
+            0.0, inputs.power_W - self.limits.power_max_W
         )
 
         total = (
@@ -143,7 +142,7 @@ class SaeRegular2027:
         )
         failures = {
             "invalid_flight": not inputs.valid_flight,
-            "payload_below_minimum": inputs.payload_kg < p.payload_min_kg,
+            "payload_below_minimum": inputs.payload_kg < self.limits.payload_min_kg,
             "removal_time_exceeded": (
                 time_s is not None and time_s > p.removal_time_max_s
             ),

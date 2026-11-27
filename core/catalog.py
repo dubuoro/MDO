@@ -14,7 +14,6 @@ from typing import Literal
 from pydantic import Field, model_validator
 
 from core.schemas import (
-    AircraftDesign,
     LoadCase,
     Model,
     Name,
@@ -37,6 +36,23 @@ class Source(Model):
     accessed: date
 
 
+def check_traceable(model, synthetic: bool) -> None:
+    """A source or synthetic data, never both; every missing value is flagged."""
+    label = getattr(model, "id", type(model).__name__)
+    if (model.source is None) != synthetic:
+        raise ValueError(f"{label}: give a source or mark the data synthetic, not both")
+    check_todo_names(model)
+    unflagged = [
+        name
+        for name in type(model).model_fields
+        if name != "source"
+        and getattr(model, name) is None
+        and name not in model.todo_confirmar
+    ]
+    if unflagged:
+        raise ValueError(f"{label}: missing values not in todo_confirmar: {unflagged}")
+
+
 class Item(Model):
     id: Name
     brand: Name
@@ -47,20 +63,7 @@ class Item(Model):
 
     @model_validator(mode="after")
     def _traceable(self):
-        if (self.source is None) != self.synthetic:
-            raise ValueError(f"{self.id}: give a source or synthetic = true, not both")
-        check_todo_names(self)
-        unflagged = [
-            name
-            for name in type(self).model_fields
-            if name != "source"
-            and getattr(self, name) is None
-            and name not in self.todo_confirmar
-        ]
-        if unflagged:
-            raise ValueError(
-                f"{self.id}: missing values not in todo_confirmar: {unflagged}"
-            )
+        check_traceable(self, self.synthetic)
         return self
 
 
@@ -192,7 +195,6 @@ class ReferenceAircraft(Model):
     """Generic aircraft for smoke and regression tests, never validation."""
 
     synthetic: Literal[True]
-    design: AircraftDesign
     motor: Name
     propeller: Name
     battery: Name

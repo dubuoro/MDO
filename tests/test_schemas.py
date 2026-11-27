@@ -30,8 +30,36 @@ def cold():
     )
 
 
+def design(**changes):
+    return AircraftDesign.model_validate(
+        {
+            "topology": "mono_high",
+            "span_m": 2.0,
+            "root_chord_m": 0.5,
+            "tip_chord_m": 0.35,
+            "rect_fraction": 0.4,
+            "wing_incidence_rad": 0.0,
+            "htail_area_m2": 0.2,
+            "vtail_area_m2": 0.1,
+            "tail_arm_m": 1.2,
+            **changes,
+        }
+    )
+
+
+LIMITS = {
+    "span_max_m": 4.0,
+    "power_max_W": 600.0,
+    "mtow_max_kg": 20.0,
+    "payload_min_kg": 5.0,
+    "takeoff_distance_max_m": 55.0,
+    "obstacle_height_m": 0.9,
+}
+
+
 def regulation():
     return Regulation(
+        limits=LIMITS,
         edition=2027,
         status="provisional",
         scoring_ruleset="synthetic",
@@ -77,7 +105,7 @@ def eval_result():
 
 def all_models():
     return [
-        AircraftDesign(topology="mono_high"),
+        design(),
         ScenarioSet(scenarios=[hot(), cold()]),
         LoadCase(name="full", payload_kg=10.0, x_payload_m=0.4),
         regulation(),
@@ -180,3 +208,25 @@ def test_model_copy_is_caught_by_model_validate():
 def test_regulation_status_is_restricted():
     with pytest.raises(ValidationError):
         Regulation.model_validate({**regulation().model_dump(), "status": "final"})
+
+
+def test_design_angles_are_converted_at_the_boundary():
+    data = design().model_dump()
+    del data["wing_incidence_rad"]
+    converted = AircraftDesign.model_validate({**data, "wing_incidence_deg": 2.0})
+    assert converted.wing_incidence_rad == pytest.approx(0.034906585)
+    assert converted.payload_kg is None
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"topology": "biplane"},  # variables arrive with its geometry (M2)
+        {"span_m": 0.0},
+        {"rect_fraction": 1.2},
+        {"payload_kg": -1.0},
+    ],
+)
+def test_invalid_design_is_rejected(change):
+    with pytest.raises(ValidationError):
+        design(**change)

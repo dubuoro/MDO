@@ -40,3 +40,16 @@ def test_inconsistent_open_items_are_rejected(change):
     data = load(REGULATIONS / "2027.toml").model_dump()
     with pytest.raises(ValidationError, match="todo_confirmar"):
         Regulation.model_validate({**data, **change})
+
+
+def test_target_edition_limits_come_from_the_2026_regulation():
+    regulation = load(REGULATIONS / "2027.toml")
+    assert "limits" in regulation.todo_confirmar
+    assert regulation.limits.model_dump() == {
+        "span_max_m": 4.0,
+        "power_max_W": 600.0,
+        "mtow_max_kg": 20.0,
+        "payload_min_kg": 5.0,
+        "takeoff_distance_max_m": 55.0,
+        "obstacle_height_m": 0.9,
+    }

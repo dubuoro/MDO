@@ -6,10 +6,10 @@ Every `TODO_CONFIRMAR` in code or data gets a row here. A row closes when the va
 |---|---|---|---|
 | 1 | Target edition (2026 or 2027) and whether its regulation is published | edition 2027 (engineer, 2026-11-26), regulation not published; `status: "provisional"` | M0 |
 | 2 | Flight score formula and zero-score conditions | formula and constants from the 2026 regulation, Rev02 §7.2 and §7.7 (`data/regulations/2027.toml`) | M0 |
-| 3 | Runway, power/current, dimension and weight limits | — (2026 reference: span ≤ 4.0 m, power ≤ 600 W, MTOW ≤ 20 kg, payload ≥ 5 kg, 0.9 m obstacle at 55 m; Rev02 §7.2, §7.6, §7.8, §10.2.1) | M1 |
+| 3 | Runway, power/current, dimension and weight limits | 2026 values in `data/regulations/2027.toml` `[limits]`: span ≤ 4.0 m, power ≤ 600 W, MTOW ≤ 20 kg, payload ≥ 5 kg, 0.9 m obstacle at 55 m (Rev02 §7.2, §7.6, §7.8, §10.2.1) | M1 |
 | 4 | Mission format (laps, time, legs, `N_laps`), landing distance and approach speed (`k_app`) | — | M3 |
 | 5 | Field altitude, temperature, humidity | altitude about 600 m, São José dos Campos (engineer, 2026-11-26); temperature and humidity examples: 18 °C / 50%, 34 °C / 75% | M1 |
-| 6 | Historical weights and flights (`N_hist`) | `uncalibrated`; the team has some component weight data, not yet provided (2026-11-26) | M4 |
+| 6 | Historical weights and flights (`N_hist`) | `uncalibrated`; component estimates for the 2026 aircraft in `data/history/2026.toml`, a weighed breakdown is still missing | M4 |
 | 7 | Available test equipment (thrust bench, pendulum, Pitot, GPS, stiffness rig) | — | M3 |
 | 8 | Gear ranges and SM envelope | tip-back 12–16°, turnover < 55°, SM 6–15% nominal, 3–20% other load cases | M1 |
 | 9 | CPU and operating system | **Closed 2026-11-26:** Intel i7-7700HQ (4 cores, 8 threads), 16 GB, Windows 11; timings in `docs/benchmarks/m0-library-timings.md` | M0 |
@@ -30,3 +30,4 @@ Every `TODO_CONFIRMAR` in code or data gets a row here. A row closes when the va
 | 24 | Falcon propeller thrust and power data | none: not usable in propulsion until bench tested | M3 |
 | 25 | Propulsion battery packs: capacity, C rating, mass, internal resistance | synthetic 6S and 4S 5000 mAh 30C | M3 |
 | 26 | Servo revision (Savox with or without "+") and unconfirmed ratings (MG995, DS-843MG, QY3225MG) | values as flagged in `data/catalog/servos.toml` | M4 |
+| 27 | Conflicts and gaps in the 2026 aircraft data: empty mass (3.28 vs 3.761 kg), CD0 (0.052 vs 0.16), horizontal tail area (0.27 vs 0.242 m²), electrical mass (1.278 vs 1.447 kg, no propeller), thrust reference density, telemetry flight mass, loaded mass of about 9 kg (not weighed) | values and flags in `data/history/2026.toml` | M1 |

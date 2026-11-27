@@ -50,4 +50,4 @@ def load_ruleset(regulation: Regulation) -> ScoringRuleset:
     name = regulation.scoring_ruleset
     if name not in _RULESETS:
         raise ValueError(f"unknown scoring ruleset {name!r}")
-    return _RULESETS[name](dict(regulation.scoring_params))
+    return _RULESETS[name](dict(regulation.scoring_params), regulation.limits)

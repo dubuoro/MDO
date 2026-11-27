@@ -3,6 +3,7 @@
 Collections are tuples, so they stay read-only through pickling with no extra hook.
 """
 
+import math
 from typing import Annotated, Literal
 
 from pydantic import (
@@ -67,8 +68,27 @@ class Model(BaseModel):
 
 
 class AircraftDesign(Model):
-    # Design variables arrive with the parametric geometry (M1).
-    topology: Name
+    """High-wing monoplane with a conventional tail; other topologies arrive in M2."""
+
+    topology: Literal["mono_high"]
+    span_m: float = Field(gt=0)
+    root_chord_m: float = Field(gt=0)
+    tip_chord_m: float = Field(gt=0)
+    # Fraction of the semi-span with constant root chord; linear taper outboard.
+    rect_fraction: float = Field(ge=0, le=1)
+    wing_incidence_rad: float
+    htail_area_m2: float = Field(gt=0)
+    vtail_area_m2: float = Field(gt=0)
+    tail_arm_m: float = Field(gt=0)  # wing to tail aerodynamic centres
+    # Design variable in objective mode A; None while the payload is an output.
+    payload_kg: float | None = Field(default=None, ge=0)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _convert_boundary_units(cls, data):
+        return convert_units(
+            data, (("wing_incidence_deg", "wing_incidence_rad", math.radians),)
+        )
 
 
 class Scenario(Model):
@@ -107,10 +127,22 @@ class LoadCase(Model):
     x_payload_m: float
 
 
+class Limits(Model):
+    """Regulation limits used both by the constraints and by the scoring ruleset."""
+
+    span_max_m: float = Field(gt=0)
+    power_max_W: float = Field(gt=0)
+    mtow_max_kg: float = Field(gt=0)
+    payload_min_kg: float = Field(ge=0)
+    takeoff_distance_max_m: float = Field(gt=0)
+    obstacle_height_m: float = Field(ge=0)
+
+
 class Regulation(Model):
     edition: int
     status: Literal["provisional", "confirmed"]
     scoring_ruleset: Name
+    limits: Limits
     # Constants, ceilings and steps; their meaning belongs to the ruleset.
     scoring_params: Annotated[tuple[tuple[str, float | tuple[float, ...]], ...], *NAMED]
     # Fields still awaiting a source; empty is required to call a regulation confirmed.
