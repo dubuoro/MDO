@@ -18,6 +18,7 @@ BLOCKS = (
     "friction",
     "wing_lift",
     "drag",
+    "stability",
     "structure",
     "equipment",
     "design_point",

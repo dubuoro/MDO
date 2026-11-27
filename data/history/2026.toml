@@ -10,6 +10,7 @@ tip_chord_m = 0.3741
 rect_fraction = 0.35  # 0.385 m of the 1.1 m semi-span
 wing_incidence_deg = 0.5
 htail_area_m2 = 0.27
+htail_aspect_ratio = 3.0
 vtail_area_m2 = 0.132  # two fins
 tail_arm_m = 1.4
 
@@ -45,6 +46,15 @@ nature = "computed"
 cd0 = 0.052497
 todo_confirmar = ["cd0"]
 source = { kind = "team", document = "2026 prototype data workbook, aerodynamics sheet", accessed = 2026-11-26 }
+
+# Tail efficiency: design requirement. Fuselage shift: Cm_alpha 0.0012 per rad over
+# the aircraft lift slope 4.09 per rad.
+[stability]
+nature = "estimated"
+tail_efficiency = 0.9
+fuselage_np_shift = 0.0003
+todo_confirmar = ["fuselage_np_shift"]
+source = { kind = "team", document = "2026 stability report, pp. 12 and 18", accessed = 2026-11-26 }
 
 # Gear: legs 0.127 kg, main wheels 0.100 kg, nose wheel 0.040 kg.
 [structure]

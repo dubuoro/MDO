@@ -40,6 +40,7 @@ def design(**changes):
             "rect_fraction": 0.4,
             "wing_incidence_rad": 0.0,
             "htail_area_m2": 0.2,
+            "htail_aspect_ratio": 3.5,
             "vtail_area_m2": 0.1,
             "tail_arm_m": 1.2,
             **changes,
@@ -230,3 +231,9 @@ def test_design_angles_are_converted_at_the_boundary():
 def test_invalid_design_is_rejected(change):
     with pytest.raises(ValidationError):
         design(**change)
+
+
+def test_battery_position_is_optional_until_it_can_be_placed():
+    data = eval_result().resolved.model_dump()
+    del data["x_bat_m"]
+    assert ResolvedDesign.model_validate(data).x_bat_m is None
