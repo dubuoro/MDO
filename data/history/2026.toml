@@ -81,6 +81,16 @@ items = [
     { name = "voltage monitor", count = 1, mass_kg = 0.008 },
 ]
 
+# The reports give 3.28 kg (performance, structures) and 3.761 kg (conceptual,
+# aerodynamics) for the empty mass; the listed parts alone reach 3.19 kg. The larger,
+# conservative value is used. Take-off mass: 13.24 kg (performance), 12.93 kg (structures).
+[design_point]
+nature = "estimated"
+empty_mass_kg = 3.761
+mtow_kg = 13.24
+todo_confirmar = ["empty_mass_kg", "mtow_kg"]
+source = { kind = "team", document = "2026 conceptual design report, p. 44; performance report, p. 41", accessed = 2026-11-26 }
+
 # The mass, wind and temperature of this flight are not reported.
 [telemetry]
 nature = "measured"
