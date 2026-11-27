@@ -20,7 +20,7 @@ Name = Annotated[str, Field(min_length=1)]
 Vec3 = tuple[float, float, float]
 
 
-def _unique(names: list[str]) -> None:
+def unique(names: list[str]) -> None:
     if len(names) != len(set(names)):
         raise ValueError(f"names must be unique: {names}")
 
@@ -30,8 +30,29 @@ def _to_pairs(value):
     return tuple(sorted(value.items())) if isinstance(value, dict) else value
 
 
+def convert_units(data, conversions):
+    """For "before" validators: rename (source, target, convert) keys of a mapping."""
+    if not isinstance(data, dict):
+        return data
+    data = dict(data)
+    for source, target, convert in conversions:
+        # If both are given, the unconverted key is left over and rejected as extra.
+        if source in data and target not in data:
+            value = data.pop(source)
+            if not isinstance(value, int | float):
+                raise ValueError(f"{source} must be a number")
+            data[target] = convert(value)
+    return data
+
+
+def check_todo_names(model) -> None:
+    unknown = set(model.todo_confirmar) - set(type(model).model_fields)
+    if unknown:
+        raise ValueError(f"todo_confirmar names unknown fields: {sorted(unknown)}")
+
+
 def _unique_pairs(pairs):
-    _unique([name for name, _ in pairs])
+    unique([name for name, _ in pairs])
     return pairs
 
 
@@ -62,20 +83,13 @@ class Scenario(Model):
     @model_validator(mode="before")
     @classmethod
     def _convert_boundary_units(cls, data):
-        if not isinstance(data, dict):
-            return data
-        data = dict(data)
-        for source, target, convert in (
-            ("temp_degC", "temp_K", lambda value: value + 273.15),
-            ("rel_humidity_pct", "rel_humidity", lambda value: value / 100),
-        ):
-            # If both are given, the unconverted key is left over and rejected as extra.
-            if source in data and target not in data:
-                value = data.pop(source)
-                if not isinstance(value, int | float):
-                    raise ValueError(f"{source} must be a number")
-                data[target] = convert(value)
-        return data
+        return convert_units(
+            data,
+            (
+                ("temp_degC", "temp_K", lambda value: value + 273.15),
+                ("rel_humidity_pct", "rel_humidity", lambda value: value / 100),
+            ),
+        )
 
 
 class ScenarioSet(Model):
@@ -83,7 +97,7 @@ class ScenarioSet(Model):
 
     @model_validator(mode="after")
     def _unique_scenario_names(self):
-        _unique([scenario.name for scenario in self.scenarios])
+        unique([scenario.name for scenario in self.scenarios])
         return self
 
 
@@ -104,9 +118,7 @@ class Regulation(Model):
 
     @model_validator(mode="after")
     def _check_open_items(self):
-        unknown = set(self.todo_confirmar) - set(type(self).model_fields)
-        if unknown:
-            raise ValueError(f"todo_confirmar names unknown fields: {sorted(unknown)}")
+        check_todo_names(self)
         if self.status == "confirmed" and self.todo_confirmar:
             raise ValueError("a confirmed regulation cannot have todo_confirmar items")
         return self
@@ -128,7 +140,7 @@ class ResolvedDesign(Model):
 
     @model_validator(mode="after")
     def _unique_load_cases(self):
-        _unique([item.load_case for item in self.mass_properties])
+        unique([item.load_case for item in self.mass_properties])
         return self
 
 

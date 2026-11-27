@@ -1,0 +1,89 @@
+# Propellers on the team's list (engineer, 2026-11-26). Sizes in inches, diameter x pitch.
+# APC performance files are unmodified copies from APC's PERFILES_WEB-202602 archive:
+# computed by the manufacturer, not measured (no static bench anchoring yet).
+# The list does not say which APC variant is owned; the electric (E) one is assumed.
+
+[[propellers]]
+id = "apc-20x13e"
+brand = "APC"
+model = "20x13E"
+diameter_in = 20
+pitch_in = 13
+performance_file = "apc/PER3_20x13E.dat"
+performance_sha256 = "5f030f653c97697954f97821490928519f89292799d0a15f4e116cb8a4346b5b"
+todo_confirmar = ["model"]
+source = { kind = "manufacturer", document = "APC performance data, PERFILES_WEB-202602", url = "https://www.apcprop.com/wp-content/uploads/2026/02/PERFILES_WEB-202602.zipx", accessed = 2026-11-26 }
+
+[[propellers]]
+id = "apc-21x13e"
+brand = "APC"
+model = "21x13E"
+diameter_in = 21
+pitch_in = 13
+performance_file = "apc/PER3_21x13E.dat"
+performance_sha256 = "620145ebdfe57ccc9b9228e712481792e7cb4af4ebc4a5579e0231c8e0da2ffa"
+todo_confirmar = ["model"]
+source = { kind = "manufacturer", document = "APC performance data, PERFILES_WEB-202602", url = "https://www.apcprop.com/wp-content/uploads/2026/02/PERFILES_WEB-202602.zipx", accessed = 2026-11-26 }
+
+[[propellers]]
+id = "apc-22x10e"
+brand = "APC"
+model = "22x10E"
+diameter_in = 22
+pitch_in = 10
+performance_file = "apc/PER3_22x10E.dat"
+performance_sha256 = "e7321dcfd3bbe2f5444bdec1323dd248f8f3eb7fd98e29ffa2e5bc385db60863"
+todo_confirmar = ["model"]
+source = { kind = "manufacturer", document = "APC performance data, PERFILES_WEB-202602", url = "https://www.apcprop.com/wp-content/uploads/2026/02/PERFILES_WEB-202602.zipx", accessed = 2026-11-26 }
+
+[[propellers]]
+id = "apc-22x12e"
+brand = "APC"
+model = "22x12E"
+diameter_in = 22
+pitch_in = 12
+performance_file = "apc/PER3_22x12E.dat"
+performance_sha256 = "ee667b213fda3526709b34e03a17d88cd15320eab57d652fef2629b3f4817add"
+todo_confirmar = ["model"]
+source = { kind = "manufacturer", document = "APC performance data, PERFILES_WEB-202602", url = "https://www.apcprop.com/wp-content/uploads/2026/02/PERFILES_WEB-202602.zipx", accessed = 2026-11-26 }
+
+[[propellers]]
+id = "apc-24x12e"
+brand = "APC"
+model = "24x12E"
+diameter_in = 24
+pitch_in = 12
+performance_file = "apc/PER3_24x12E.dat"
+performance_sha256 = "701b4afb1cb8b6b70d6423e9f1ef63dda52843a3347490e7974859ce3f12aec5"
+todo_confirmar = ["model"]
+source = { kind = "manufacturer", document = "APC performance data, PERFILES_WEB-202602", url = "https://www.apcprop.com/wp-content/uploads/2026/02/PERFILES_WEB-202602.zipx", accessed = 2026-11-26 }
+
+[[propellers]]
+id = "falcon-20x13"
+brand = "Falcon"
+model = "20x13"
+diameter_in = 20
+pitch_in = 13
+# No performance data found for this brand: needs a bench test.
+todo_confirmar = ["performance_file", "performance_sha256"]
+source = { kind = "team", document = "Team propeller list (screenshot)", accessed = 2026-11-26 }
+
+[[propellers]]
+id = "falcon-21x13"
+brand = "Falcon"
+model = "21x13"
+diameter_in = 21
+pitch_in = 13
+# No performance data found for this brand: needs a bench test.
+todo_confirmar = ["performance_file", "performance_sha256"]
+source = { kind = "team", document = "Team propeller list (screenshot)", accessed = 2026-11-26 }
+
+[[propellers]]
+id = "falcon-22x12"
+brand = "Falcon"
+model = "22x12"
+diameter_in = 22
+pitch_in = 12
+# No performance data found for this brand: needs a bench test.
+todo_confirmar = ["performance_file", "performance_sha256"]
+source = { kind = "team", document = "Team propeller list (screenshot)", accessed = 2026-11-26 }

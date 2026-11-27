@@ -1,0 +1,42 @@
+# SYNTHETIC generic packs (engineer's request, 2026-11-26): no manufacturer, round numbers.
+# Replace with the team's packs and a measured discharge.
+
+[[batteries]]
+id = "generic-6s"
+brand = "generic"
+model = "6S 5000 mAh"
+role = "propulsion"
+cells = 6
+capacity_mAh = 5000
+c_rating = 30
+internal_resistance_ohm = 0.018
+mass_g = 750
+synthetic = true
+todo_confirmar = ["capacity_Ah", "c_rating", "internal_resistance_ohm", "mass_kg"]
+
+[[batteries]]
+id = "generic-4s"
+brand = "generic"
+model = "4S 5000 mAh"
+role = "propulsion"
+cells = 4
+capacity_mAh = 5000
+c_rating = 30
+internal_resistance_ohm = 0.012
+mass_g = 500
+synthetic = true
+todo_confirmar = ["capacity_Ah", "c_rating", "internal_resistance_ohm", "mass_kg"]
+
+# 2S is below the propulsion minimum of R[7.5.2.2] (2026), so it feeds the flight controls.
+[[batteries]]
+id = "generic-2s"
+brand = "generic"
+model = "2S 1000 mAh"
+role = "control"
+cells = 2
+capacity_mAh = 1000
+c_rating = 20
+internal_resistance_ohm = 0.040
+mass_g = 55
+synthetic = true
+todo_confirmar = ["capacity_Ah", "c_rating", "internal_resistance_ohm", "mass_kg"]

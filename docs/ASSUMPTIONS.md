@@ -13,7 +13,7 @@ Every `TODO_CONFIRMAR` in code or data gets a row here. A row closes when the va
 | 7 | Available test equipment (thrust bench, pendulum, Pitot, GPS, stiffness rig) | — | M3 |
 | 8 | Gear ranges and SM envelope | tip-back 12–16°, turnover < 55°, SM 6–15% nominal, 3–20% other load cases | M1 |
 | 9 | CPU and operating system | — | M0 |
-| 10 | Real motor/propeller/battery/servo/material data (files and versions) | `reference_dummy` | M3 |
+| 10 | Real motor/propeller/battery/servo/material data (files and versions) | team's motors, propellers and servos in `data/catalog/` (2026-11-26); batteries synthetic; materials pending (M4) | M3 |
 | 11 | Static stiffness test results (EI, GJ) | nominal from `spar_sizing`, ±50% prior | M9 |
 | 12 | Worst-corner values (CLmax, thrust, μ, mass tolerance) | — | M5b |
 | 13 | Objective mode A or B | — | end of M1 |
@@ -25,3 +25,8 @@ Every `TODO_CONFIRMAR` in code or data gets a row here. A row closes when the va
 | 19 | JSBSim axis convention, structural frame, sign of Ixz | — | M7 |
 | 20 | Python version (not stated in the spec) | **Closed 2026-11-26:** 3.13 (`.python-version`); the pinned stack installs and passes `tests/test_environment.py` on Windows | M0 |
 | 21 | Wind measurement height and near-ground profile at the field | power law, `z_ref` = 10 m, exponent 1/7 (secondary sources for open, flat terrain) | M3 |
+| 22 | MN7005 KV230 datasheet values and continuous current and power limits | retailer figures; no continuous limits | M3 |
+| 23 | Which APC variant the team owns (E, WE or thin) | E for all five sizes | M3 |
+| 24 | Falcon propeller thrust and power data | none: not usable in propulsion until bench tested | M3 |
+| 25 | Propulsion battery packs: capacity, C rating, mass, internal resistance | synthetic 6S and 4S 5000 mAh 30C | M3 |
+| 26 | Servo revision (Savox with or without "+") and unconfirmed ratings (MG995, DS-843MG, QY3225MG) | values as flagged in `data/catalog/servos.toml` | M4 |
