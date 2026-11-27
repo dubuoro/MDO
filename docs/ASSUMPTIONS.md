@@ -9,7 +9,7 @@ Every `TODO_CONFIRMAR` in code or data gets a row here. A row closes when the va
 | 3 | Runway, power/current, dimension and weight limits | — (2026 reference: span ≤ 4.0 m, power ≤ 600 W, MTOW ≤ 20 kg, payload ≥ 5 kg, 0.9 m obstacle at 55 m; Rev02 §7.2, §7.6, §7.8, §10.2.1) | M1 |
 | 4 | Mission format (laps, time, legs, `N_laps`), landing distance and approach speed (`k_app`) | — | M3 |
 | 5 | Field altitude, temperature, humidity | examples: 18 °C / 50%, 34 °C / 75% | M1 |
-| 6 | Historical weights and flights (`N_hist`) | `uncalibrated` | M4 |
+| 6 | Historical weights and flights (`N_hist`) | `uncalibrated`; the team has some component weight data, not yet provided (2026-11-26) | M4 |
 | 7 | Available test equipment (thrust bench, pendulum, Pitot, GPS, stiffness rig) | — | M3 |
 | 8 | Gear ranges and SM envelope | tip-back 12–16°, turnover < 55°, SM 6–15% nominal, 3–20% other load cases | M1 |
 | 9 | CPU and operating system | — | M0 |
