@@ -24,6 +24,7 @@ Target layout, relative to the repository root. Create files when their mileston
 │   ├── history/             # previous team aircraft data
 │   ├── calibration/         # versioned k_factors + priors
 │   └── cache/               # SQLite/Parquet: evaluation and aero-base caches
+├── benchmarks/              # timing scripts; reports go to docs/benchmarks/
 ├── core/
 │   ├── schemas.py           # frozen Pydantic models
 │   ├── evaluate.py          # runs the stage cascade for one candidate
