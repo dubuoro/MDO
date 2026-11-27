@@ -28,6 +28,11 @@ nature = "synthetic"
 dry = 0.020
 wet = 0.015
 
+[ground]
+nature = "synthetic"
+cl_ground = 0.8
+wing_height_m = 0.25
+
 [wing_lift]
 nature = "synthetic"
 clmax = 2.0
