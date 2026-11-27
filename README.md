@@ -6,7 +6,7 @@ A local, CPU-only Python workbench, free of commercial licenses.
 
 ## Status
 
-Early development. Data schemas, the provisional 2027 scoring ruleset and the atmosphere model are in place; no optimization code yet. Current milestone: [M0 — Foundation and measurement](docs/phases/phase-1-competition-mvp/m0-foundation.md).
+Early development. Milestone M0 is complete: data schemas, the provisional 2027 scoring ruleset, the atmosphere model, the component catalog and [library timings](docs/benchmarks/m0-library-timings.md). No optimization code yet. Next: [M1 — End-to-end thin slice](docs/phases/phase-1-competition-mvp/m1-thin-slice.md).
 
 ## Setup
 

@@ -12,7 +12,7 @@ Every `TODO_CONFIRMAR` in code or data gets a row here. A row closes when the va
 | 6 | Historical weights and flights (`N_hist`) | `uncalibrated`; the team has some component weight data, not yet provided (2026-11-26) | M4 |
 | 7 | Available test equipment (thrust bench, pendulum, Pitot, GPS, stiffness rig) | — | M3 |
 | 8 | Gear ranges and SM envelope | tip-back 12–16°, turnover < 55°, SM 6–15% nominal, 3–20% other load cases | M1 |
-| 9 | CPU and operating system | — | M0 |
+| 9 | CPU and operating system | **Closed 2026-11-26:** Intel i7-7700HQ (4 cores, 8 threads), 16 GB, Windows 11; timings in `docs/benchmarks/m0-library-timings.md` | M0 |
 | 10 | Real motor/propeller/battery/servo/material data (files and versions) | team's motors, propellers and servos in `data/catalog/` (2026-11-26); batteries synthetic; materials pending (M4) | M3 |
 | 11 | Static stiffness test results (EI, GJ) | nominal from `spar_sizing`, ±50% prior | M9 |
 | 12 | Worst-corner values (CLmax, thrust, μ, mass tolerance) | — | M5b |
