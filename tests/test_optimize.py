@@ -53,10 +53,16 @@ def test_same_seed_reproduces_the_front_and_another_seed_differs():
     assert search(seed=3) != search(seed=4)
 
 
-def test_command_writes_the_front_with_its_provenance(tmp_path):
+def test_command_writes_the_front_with_its_provenance(tmp_path, capsys):
     arguments = ["optimize", "--topology", "mono_high", "--seed", "7"]
     arguments += ["--pop", "24", "--generations", "8", "--out", str(tmp_path)]
+    arguments += ["--cache", str(tmp_path / "cache.sqlite")]
     assert main(arguments) == 0
+    first = (tmp_path / "pareto.csv").read_bytes()
+    capsys.readouterr()
+    assert main(arguments) == 0  # a rerun comes from the cache
+    assert "0 evaluations" in capsys.readouterr().out
+    assert (tmp_path / "pareto.csv").read_bytes() == first
     run = json.loads((tmp_path / "run.json").read_text(encoding="utf-8"))
     assert run["seed"] == 7 and run["mode"] == "B" and run["fidelity"] == "L0"
     assert run["regulation_status"] == "provisional"
@@ -76,6 +82,7 @@ def test_command_fails_without_a_feasible_design(tmp_path, capsys):
     out = tmp_path / "out"
     arguments = ["optimize", "--topology", "mono_high", "--data", str(powerless)]
     arguments += ["--pop", "8", "--generations", "2", "--out", str(out)]
+    arguments += ["--cache", str(tmp_path / "cache.sqlite")]
     assert main(arguments) == 1
     assert "no feasible design" in capsys.readouterr().out
     assert not out.exists()

@@ -8,8 +8,10 @@ from pymoo.core.problem import ElementwiseProblem
 from pymoo.optimize import minimize
 
 from core.evaluate import Setup, evaluate
+from core.optimization.cache import EvaluationCache
 from core.optimization.constraints import CONSTRAINTS, violations
 from core.optimization.design_space import Mode, design_from, objectives, variables
+from core.optimization.repair import Quantization
 from core.schemas import AircraftDesign, EvalResult, ScenarioSet
 
 
@@ -21,7 +23,13 @@ class Point:
 
 
 class _Problem(ElementwiseProblem):
-    def __init__(self, setup: Setup, scenarios: ScenarioSet, mode: Mode):
+    def __init__(
+        self,
+        setup: Setup,
+        scenarios: ScenarioSet,
+        mode: Mode,
+        cache: EvaluationCache | None,
+    ):
         _, low, high = zip(*variables(setup, mode), strict=True)
         super().__init__(
             n_var=len(low),
@@ -31,10 +39,11 @@ class _Problem(ElementwiseProblem):
             xu=np.array(high),
         )
         self.setup, self.scenarios, self.mode = setup, scenarios, mode
+        self.run = cache.evaluate if cache else evaluate
 
     def point(self, x: np.ndarray) -> Point:
         design = design_from(x, self.setup, self.mode)
-        result = evaluate(design, self.scenarios, "L0", setup=self.setup)
+        result = self.run(design, self.scenarios, "L0", setup=self.setup)
         return Point(design, result, objectives(design, result, self.setup))
 
     def _evaluate(self, x, out, *args, **kwargs):
@@ -51,12 +60,12 @@ def optimize(
     seed: int,
     pop_size: int,
     generations: int,
+    cache: EvaluationCache | None = None,
 ) -> list[Point]:
     """The feasible Pareto front, sorted by objectives; empty if nothing is feasible."""
-    problem = _Problem(setup, scenarios, mode)
-    found = minimize(
-        problem, NSGA2(pop_size=pop_size), ("n_gen", generations), seed=seed
-    )
+    problem = _Problem(setup, scenarios, mode, cache)
+    algorithm = NSGA2(pop_size=pop_size, repair=Quantization(setup, mode))
+    found = minimize(problem, algorithm, ("n_gen", generations), seed=seed)
     if found.X is None:
         return []
     points = [problem.point(x) for x in np.atleast_2d(found.X)]

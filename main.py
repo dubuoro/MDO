@@ -11,6 +11,7 @@ import plotly.express as px
 from core.aircraft_data import load_aircraft_data
 from core.catalog import load_catalog, load_reference
 from core.evaluate import make_setup
+from core.optimization.cache import EvaluationCache
 from core.optimization.problem import optimize
 from core.schemas import Regulation
 
@@ -38,6 +39,12 @@ def _arguments(argv):
         type=Path,
         default=DATA / "reference_dummy" / "aircraft.toml",
         help="reference file holding the weather scenarios",
+    )
+    command.add_argument(
+        "--cache",
+        type=Path,
+        default=DATA / "cache" / "evaluations.sqlite",
+        help="evaluations already computed with the same inputs and code",
     )
     command.add_argument("--out", type=Path, help="default: results/<topology>_<mode>")
     return parser.parse_args(argv)
@@ -87,14 +94,17 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit(f"{args.data} describes a {data.design.topology} aircraft")
     scenarios = load_reference(args.scenarios, load_catalog(DATA / "catalog")).scenarios
     setup = make_setup(data, regulation)
-    front = optimize(
-        setup,
-        scenarios,
-        mode=args.mode,
-        seed=args.seed,
-        pop_size=args.pop,
-        generations=args.generations,
-    )
+    with EvaluationCache(args.cache) as cache:
+        front = optimize(
+            setup,
+            scenarios,
+            mode=args.mode,
+            seed=args.seed,
+            pop_size=args.pop,
+            generations=args.generations,
+            cache=cache,
+        )
+    print(f"cache: {cache.hits} hits, {cache.misses} evaluations")
     if not front:
         print("no feasible design found: nothing written")
         return 1
