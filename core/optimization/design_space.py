@@ -24,6 +24,17 @@ _BOUNDS = (
     ("vtail_area_m2", 0.02, 0.40),
     ("tail_arm_m", 0.8, 2.0),
 )
+# Quantization step of each gene: TODO_CONFIRMAR (ASSUMPTIONS #32).
+_STEPS = {
+    "span_m": 0.005,
+    "root_chord_m": 0.0025,
+    "taper_ratio": 0.005,
+    "rect_fraction": 0.01,
+    "htail_area_m2": 0.001,
+    "vtail_area_m2": 0.001,
+    "tail_arm_m": 0.005,
+    "payload_kg": 0.01,
+}
 
 
 def variables(setup: Setup, mode: Mode) -> tuple[tuple[str, float, float], ...]:
@@ -33,6 +44,13 @@ def variables(setup: Setup, mode: Mode) -> tuple[tuple[str, float, float], ...]:
     if mode == "B":
         return genes
     return (*genes, ("payload_kg", limits.payload_min_kg, limits.mtow_max_kg))
+
+
+def quantize(x: np.ndarray, setup: Setup, mode: Mode) -> np.ndarray:
+    """Snaps one genome, or one per row, to the grid of each gene. Idempotent."""
+    names, low, high = zip(*variables(setup, mode), strict=True)
+    step = np.array([_STEPS[name] for name in names])
+    return np.clip(np.round(x / step) * step, low, high)
 
 
 def design_from(x: np.ndarray, setup: Setup, mode: Mode) -> AircraftDesign:
