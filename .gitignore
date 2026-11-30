@@ -10,6 +10,9 @@ __pycache__/
 # Evaluation and aero base caches
 data/cache/
 
+# Outputs of main.py
+results/
+
 # Secrets and local settings
 .env
 .claude/settings.local.json

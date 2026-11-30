@@ -26,6 +26,14 @@ To change a dependency, edit `requirements.txt` and regenerate the lockfile with
 uv pip compile --universal --python-version 3.13 --generate-hashes requirements.txt -o requirements.lock
 ```
 
+## Optimize
+
+```powershell
+python main.py optimize --topology mono_high
+```
+
+Writes the Pareto front (plot, CSV and run record) to `results/`. Options and limits: [L0 optimization](docs/models/optimization.md).
+
 ## Goals
 
 - Maximize the official flight score under weather and model uncertainty.
