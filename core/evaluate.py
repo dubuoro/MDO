@@ -6,6 +6,7 @@ with cuts between stages only.
 
 import hashlib
 import math
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -26,6 +27,7 @@ from core.schemas import (
     MassProperties,
     Regulation,
     ResolvedDesign,
+    Scenario,
     ScenarioResult,
     ScenarioSet,
     Versions,
@@ -103,7 +105,12 @@ def _stage_0(design: AircraftDesign, shape: Geometry, setup: Setup) -> dict:
     }
 
 
-def _conditions(scenarios: ScenarioSet, setup: Setup) -> list[tuple]:
+def runway_m(setup: Setup) -> float:
+    """Distance available for take-off, after the margin."""
+    return setup.regulation.limits.takeoff_distance_max_m * (1 - setup.takeoff_margin)
+
+
+def conditions_of(scenarios: Iterable[Scenario], setup: Setup) -> list[tuple]:
     """(name, air density, headwind at wing height) of each scenario."""
     height_m = setup.data.ground.wing_height_m
     return [
@@ -116,11 +123,11 @@ def _conditions(scenarios: ScenarioSet, setup: Setup) -> list[tuple]:
             ),
             float(wind_speed_mps(s.headwind_mps, height_m)),
         )
-        for s in scenarios.scenarios
+        for s in scenarios
     ]
 
 
-def _takeoffs(design, mtow_kg, conditions, setup):
+def takeoffs(design, mtow_kg, conditions, setup):
     return [
         simulate_takeoff(
             design,
@@ -148,6 +155,22 @@ def _largest_mass_kg(distance_at, low_kg: float, high_kg: float, limit_m: float)
     return low_kg
 
 
+def largest_takeoff_mass_kg(design, lightest_kg, conditions, setup) -> float:
+    """Largest mass that fits the runway in every condition, up to the mass limit;
+    lightest_kg if even that does not fit or already exceeds the limit."""
+    limit_kg = setup.regulation.limits.mtow_max_kg
+    if lightest_kg >= limit_kg:
+        return lightest_kg
+    return _largest_mass_kg(
+        lambda mass: max(
+            t.distance_m for t in takeoffs(design, mass, conditions, setup)
+        ),
+        lightest_kg,
+        limit_kg,
+        runway_m(setup),
+    )
+
+
 def _stage_1(design, shape, scenarios, setup):
     """Returns (raw constraint values, resolved design, per-scenario results)."""
     model, limits = setup.mass_model, setup.regulation.limits
@@ -157,20 +180,10 @@ def _stage_1(design, shape, scenarios, setup):
     if slope >= 1:
         return raw, None, []
 
-    conditions = _conditions(scenarios, setup)
-    runway_m = limits.takeoff_distance_max_m * (1 - setup.takeoff_margin)
+    conditions = conditions_of(scenarios.scenarios, setup)
     if design.payload_kg is None:  # mode B: solved on the take-off mass (D006)
         unloaded_kg = model.empty_mass_for_payload_kg(design, 0.0)
-        mtow_kg = unloaded_kg
-        if unloaded_kg < limits.mtow_max_kg:
-            mtow_kg = _largest_mass_kg(
-                lambda mass: max(
-                    t.distance_m for t in _takeoffs(design, mass, conditions, setup)
-                ),
-                unloaded_kg,
-                limits.mtow_max_kg,
-                runway_m,
-            )
+        mtow_kg = largest_takeoff_mass_kg(design, unloaded_kg, conditions, setup)
         empty_kg = model.empty_mass_kg(design, mtow_kg)
         payload_kg = max(mtow_kg - empty_kg, 0.0)
     else:
@@ -178,12 +191,15 @@ def _stage_1(design, shape, scenarios, setup):
         empty_kg = model.empty_mass_for_payload_kg(design, payload_kg)
         mtow_kg = empty_kg + payload_kg
 
-    takeoffs = _takeoffs(design, mtow_kg, conditions, setup)
-    critical_m = max(t.distance_m for t in takeoffs)
+    runs = takeoffs(design, mtow_kg, conditions, setup)
+    critical_m = max(t.distance_m for t in runs)
     raw |= {
         "mtow": (mtow_kg, limits.mtow_max_kg),
         "payload": (payload_kg, limits.payload_min_kg),
-        "takeoff": (critical_m if math.isfinite(critical_m) else None, runway_m),
+        "takeoff": (
+            critical_m if math.isfinite(critical_m) else None,
+            runway_m(setup),
+        ),
     }
 
     # M1: the centre of gravity is imposed at the target static margin (D027).
@@ -197,7 +213,7 @@ def _stage_1(design, shape, scenarios, setup):
         mass_properties=(MassProperties(load_case="full", cg_m=(x_cg_m, 0.0, 0.0)),),
     )
     per_scenario = []
-    for (name, density, headwind), takeoff in zip(conditions, takeoffs, strict=True):
+    for (name, density, headwind), takeoff in zip(conditions, runs, strict=True):
         outputs = {
             "air_density_kgm3": density,
             "headwind_at_wing_mps": headwind,
