@@ -67,4 +67,4 @@ def test_monoplane_results_are_unchanged():
     assert RESULT.oswald_efficiency == pytest.approx(1.0167289460334916, rel=1e-9)
     assert RESULT.min_tip_reynolds == pytest.approx(285928.46487893345, rel=1e-9)
     assert RESULT.alpha_stall_rad == pytest.approx(0.3303698121655865, rel=1e-9)
-    assert RESULT.stall_y_m == pytest.approx(0.013397, rel=1e-9)
+    assert abs(RESULT.stall_y_m) == pytest.approx(0.013397, rel=1e-9)  # +-y strips tie
