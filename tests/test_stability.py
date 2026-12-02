@@ -59,10 +59,10 @@ def test_bad_matrix_is_rejected():
 
 
 # --- derivatives from the VLM (needs the reference design) ---
-from test_evaluate import REFERENCE  # noqa: E402
+from test_evaluate import REFERENCE
 
-from core.aerodynamics.aero_model import analyze  # noqa: E402
-from core.aerodynamics.stability import derivatives  # noqa: E402
+from core.aerodynamics.aero_model import analyze
+from core.aerodynamics.stability import derivatives
 
 DESIGN = REFERENCE.design
 AIR = {"speed_mps": 13.0, "rho_kgm3": 1.16, "temp_K": 300.0}
@@ -93,8 +93,8 @@ def test_rate_derivatives_damp():
 
 
 # --- modes of the reference design ---
-from core.aerodynamics.stability import Inertia, stability_modes  # noqa: E402
-from core.geometry.parametric import geometry  # noqa: E402
+from core.aerodynamics.stability import Inertia, stability_modes
+from core.geometry.parametric import geometry
 
 SHAPE = geometry(DESIGN)
 Q = 0.5 * AIR["rho_kgm3"] * AIR["speed_mps"] ** 2
@@ -188,3 +188,26 @@ def test_trim_beyond_the_polar_raises_aero_failure():
 
     with pytest.raises(AeroFailure):
         _modes(mass_kg=10 * MASS)
+
+
+def test_command_prints_the_five_modes(capsys):
+    from core.aerodynamics.stability import main
+
+    assert main([]) == 0
+    out = capsys.readouterr().out
+    for name in ("short_period", "phugoid", "dutch_roll", "roll", "spiral"):
+        assert name in out
+
+
+def test_command_rejects_zero_speed(capsys):
+    from core.aerodynamics.stability import main
+
+    assert main(["--speed-mps", "0"]) == 1
+    assert "error" in capsys.readouterr().err
+
+
+def test_a_tiny_fin_still_returns_every_mode():
+    tiny = DESIGN.model_copy(update={"vtail_area_m2": 0.001})
+    modes = _modes(tiny)
+    assert set(modes.lateral) == {"dutch_roll", "roll", "spiral"}
+    assert all(math.isfinite(m.zeta) for m in modes.lateral.values())

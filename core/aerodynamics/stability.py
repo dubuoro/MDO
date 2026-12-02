@@ -10,12 +10,12 @@ import aerosandbox as asb
 import numpy as np
 
 from core.aerodynamics.aero_model import (
-    analyze,
     _CHORD_PANELS,
     _SPAN_PANELS,
     TAIL_AIRFOIL,
     AeroFailure,
     _airplane,
+    analyze,
 )
 from core.geometry.parametric import geometry
 from core.schemas import AircraftDesign
@@ -23,7 +23,24 @@ from core.schemas import AircraftDesign
 # Provisional: the fin is not a design variable (ASSUMPTIONS #39). TODO_CONFIRM
 VTAIL_ASPECT_RATIO = 2.0
 _VLM_SPEED_MPS = 13.0  # inviscid: the derivatives do not depend on it
-_KEYS = "CL CD CLa CDa Cma CLq Cmq CYb Clb Cnb CYp Clp Cnp CYr Clr Cnr".split()
+_KEYS = [
+    "CL",
+    "CD",
+    "CLa",
+    "CDa",
+    "Cma",
+    "CLq",
+    "Cmq",
+    "CYb",
+    "Clb",
+    "Cnb",
+    "CYp",
+    "Clp",
+    "Cnp",
+    "CYr",
+    "Clr",
+    "Cnr",
+]
 
 
 @dataclass(frozen=True)
@@ -80,13 +97,18 @@ def longitudinal_modes(matrix: np.ndarray) -> dict[str, Mode]:
 
 def lateral_modes(matrix: np.ndarray) -> dict[str, Mode]:
     complex_roots, real_roots = _pairs(_roots(matrix))
-    if len(complex_roots) != 1 or len(real_roots) != 2:
-        raise ValueError("lateral modes need one complex pair and two real roots")
-    roll, spiral = sorted(real_roots, key=abs, reverse=True)
+    if complex_roots:  # Dutch roll is the fastest complex pair
+        complex_roots.sort(key=abs, reverse=True)
+        dutch, rest = complex_roots[0], complex_roots[1:] + real_roots
+    else:  # overdamped: all real, Dutch roll is the second fastest
+        real_roots.sort(key=abs, reverse=True)
+        dutch = real_roots[1]
+        rest = [real_roots[0], real_roots[3]]
+    rest.sort(key=abs, reverse=True)
     return {
-        "dutch_roll": _mode("dutch_roll", complex_roots[0]),
-        "roll": _mode("roll", roll),
-        "spiral": _mode("spiral", spiral),
+        "dutch_roll": _mode("dutch_roll", dutch),
+        "roll": _mode("roll", rest[0]),
+        "spiral": _mode("spiral", rest[-1]),
     }
 
 
@@ -242,3 +264,67 @@ def stability_modes(
     return Modes(
         longitudinal_modes(longitudinal), lateral_modes(lateral), cl_trim, alpha
     )
+
+
+# Spec limits, TODO_CONFIRM (ASSUMPTIONS #39); the module reports, it never judges.
+MIN_SHORT_PERIOD_ZETA = 0.3
+MIN_DUTCH_ROLL_ZETA = 0.1
+MIN_SPIRAL_TIME_TO_DOUBLE_S = 12.0
+# Demo only: radii of gyration over the span, not a mass model. TODO_CONFIRM
+_DEMO_RADII = (0.25, 0.30, 0.40)
+_DEMO_RHO_KGM3, _DEMO_TEMP_K, _DEMO_STATIC_MARGIN = 1.16, 300.0, 0.10
+
+
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+    import sys
+    from pathlib import Path
+
+    from core.aircraft_data import load_aircraft_data
+
+    parser = argparse.ArgumentParser(description="Linear flight modes of a design")
+    parser.add_argument(
+        "--data",
+        type=Path,
+        default=Path(__file__).resolve().parents[2]
+        / "data"
+        / "reference_dummy"
+        / "model.toml",
+    )
+    parser.add_argument("--mass-kg", type=float, default=8.0)
+    parser.add_argument("--speed-mps", type=float, default=13.0)
+    args = parser.parse_args(argv)
+    design = load_aircraft_data(args.data).design
+    shape = geometry(design)
+    x_np = analyze(
+        design, speed_mps=13.0, rho_kgm3=_DEMO_RHO_KGM3, temp_K=_DEMO_TEMP_K
+    ).x_np_m
+    rx, ry, rz = (r * design.span_m for r in _DEMO_RADII)
+    inertia = Inertia(args.mass_kg * rx**2, args.mass_kg * ry**2, args.mass_kg * rz**2)
+    try:
+        modes = stability_modes(
+            design,
+            mass_kg=args.mass_kg,
+            inertia=inertia,
+            speed_mps=args.speed_mps,
+            rho_kgm3=_DEMO_RHO_KGM3,
+            temp_K=_DEMO_TEMP_K,
+            x_cg_m=x_np - _DEMO_STATIC_MARGIN * shape.mac_m,
+        )
+    except (ValueError, AeroFailure) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    print(
+        f"CL trim {modes.cl_trim:.3f}, alpha trim {np.degrees(modes.alpha_trim_rad):.2f} deg"
+    )
+    print(f"{'mode':<13}{'eigenvalue':>22}{'omega_n':>10}{'zeta':>8}{'t_double':>10}")
+    for mode in (*modes.longitudinal.values(), *modes.lateral.values()):
+        print(
+            f"{mode.name:<13}{mode.eigenvalue:>22.4f}{mode.omega_n_radps:>10.3f}"
+            f"{mode.zeta:>8.3f}{mode.time_to_double_s:>10.2f}"
+        )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

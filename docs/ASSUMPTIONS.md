@@ -20,7 +20,7 @@ Every `TODO_CONFIRM` in code or data gets a row here. A row closes when the valu
 | 14 | Reduced MC `N_loop` and quantile q | 64, P90 | M3 |
 | 15 | `n_max`, safety factor, landing sink rate, admissible materials | — | M4 |
 | 16 | Flaps allowed? Deflection and size limits | — | M2 |
-| 17 | `np_err_tol`, minimum mode damping, spiral time-to-double | — | M2 |
+| 17 | `np_err_tol`, minimum mode damping, spiral time-to-double | `np_err_tol` closed in #37; damping and spiral limits in #39 | M2 |
 | 18 | `Re_min_valid` per airfoil (sourced), usable battery discharge fraction | — | M2 / M3 |
 | 19 | JSBSim axis convention, structural frame, sign of Ixz | — | M7 |
 | 20 | Python version (not stated in the spec) | **Closed 2026-11-26:** 3.13 (`.python-version`); the pinned stack installs and passes `tests/test_environment.py` on Windows | M0 |
@@ -42,3 +42,4 @@ Every `TODO_CONFIRM` in code or data gets a row here. A row closes when the valu
 | 36 | Wing and tail airfoils and the NeuralFoil settings | wing Selig 1223 (engineer, 2026-12-02: "start with the Selig 1223"), coordinates from the AeroSandbox database; tail NACA 0012; `n_crit` 7; "medium" model; the team's real airfoils are not known | M2 |
 | 37 | `np_err_tol`: error of the analytical neutral point against the VLM | 0.06 of the MAC: the largest of 10 monoplanes (0.055) differing in span, chords, taper and tail, L1 minus L0 (`tests/test_aero_model.py`); not yet compared with AVL | M2 |
 | 38 | Speed at which the L1 take-off reads CLmax, and the aero base speed grid | CLmax at 12 m/s at sea-level air (lift-off of the reference aircraft), base grid 8, 12 and 16 m/s; no iteration on the lift-off speed | M2 |
+| 39 | Linear-mode inputs of `core/aerodynamics/stability.py` | fin aspect ratio 2.0 (not a design variable, no team record); minimum zeta 0.3 short period and 0.1 Dutch roll, spiral time-to-double at least 12 s (builder's provisional values, no source; the module reports and never judges); demo radii of gyration 0.25, 0.30, 0.40 of the span (demo command only, not a mass model, inertia is an input per D009) | M2, M4 |
