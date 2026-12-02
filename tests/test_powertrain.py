@@ -144,3 +144,20 @@ def test_command_prints_the_comparison(capsys):
 def test_command_rejects_a_bad_soc(capsys):
     assert main(["--soc", "2"]) == 1
     assert "error" in capsys.readouterr().err
+
+
+def test_propeller_driving_the_motor_returns_the_no_load_speed():
+    from core.propulsion.prop_data import PropTable
+
+    j = np.array([0.0, 2.0])
+    drive = PropTable(  # negative Cp: the propeller delivers power
+        diameter_m=0.5,
+        rpm=np.array([1000.0, 20000.0]),
+        j=(j, j),
+        ct=(np.zeros(2), np.zeros(2)),
+        cp=(np.full(2, -0.5), np.full(2, -0.5)),
+    )
+    point = operate(MOTOR, drive, SIX_S, speed_mps=10.0, **AIR)
+    ke = 1 / MOTOR.kv_radps_per_V
+    assert point.rpm == pytest.approx(voc(SIX_S) / ke * 60 / (2 * math.pi))
+    assert point.current_A == pytest.approx(0.0, abs=1e-9)

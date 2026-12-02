@@ -23,7 +23,7 @@ T-Motor MN7005 230KV, APC 22x12E, 1.1081 kg/m3, measured curve from `data/histor
 | 15 | 24.7 | 39.9 (+62 %) | 29.5 (+20 %) | 25.4 (+3 %) |
 | 20 | 16.5 | 30.7 (+86 %) | 21.0 (+27 %) | 17.1 (+4 %) |
 
-Reading: the level depends strongly on the pack voltage, which is unknown for the tunnel test; the shape of the curve over 0 to 20 m/s agrees within 3 to 9 % at about 21 V. The model with a full 6S pack draws 43.6 A and 1047 W at the pack terminals at standstill, above the motor's 28 A peak rating and the provisional 600 W regulation limit: either that pairing was not run at full 6S voltage, or the pack sagged heavily. Nothing was tuned to fit; the pack voltage of the test (or a bench run) is the data that closes this.
+Reading: the level depends strongly on the pack voltage, which is unknown for the tunnel test; the shape of the curve over 0 to 20 m/s agrees within 3 to 9 % at about 21 V. The model with a full 6S pack draws 43.6 A and 1047 W at the pack terminals at standstill, above the motor's 28 A peak rating (itself `TODO_CONFIRM` in the catalog) and the provisional 600 W regulation limit: either that pairing was not run at full 6S voltage, or the pack sagged heavily. Nothing was tuned to fit; the pack voltage of the test (or a bench run) is the data that closes this.
 
 ## Limits
 

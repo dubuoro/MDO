@@ -56,3 +56,29 @@ def test_checksum_mismatch_raises(tmp_path):
         file.write(b" ")
     with pytest.raises(ValueError, match="checksum"):
         load_prop_table(tmp_path, PROP)
+
+
+def test_propeller_without_a_performance_file_raises():
+    bare = PROP.model_copy(
+        update={"performance_file": None, "performance_sha256": None}
+    )
+    with pytest.raises(ValueError, match="no performance file"):
+        load_prop_table(DATA / "catalog", bare)
+
+
+def test_non_ascending_advance_ratio_raises(tmp_path):
+    import hashlib
+
+    shutil.copytree(DATA / "catalog", tmp_path, dirs_exist_ok=True)
+    path = tmp_path / PROP.performance_file
+    lines = path.read_bytes().decode("latin-1").split("\n")
+    first = next(
+        i for i, line in enumerate(lines) if re.match(r"\s+0\.00\s+0\.0000", line)
+    )
+    lines[first + 1] = lines[first]  # duplicate J = 0 row
+    path.write_bytes("\n".join(lines).encode("latin-1"))
+    edited = PROP.model_copy(
+        update={"performance_sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+    )
+    with pytest.raises(ValueError, match="must ascend"):
+        load_prop_table(tmp_path, edited)

@@ -28,6 +28,8 @@ class PropTable:
 
 def load_prop_table(folder: Path, propeller: Propeller) -> PropTable:
     """Parse the propeller's APC file after checking it against the catalog hash."""
+    if propeller.performance_file is None:
+        raise ValueError(f"no performance file for {propeller.id}")
     content = (folder / propeller.performance_file).read_bytes()
     if hashlib.sha256(content).hexdigest() != propeller.performance_sha256:
         raise ValueError(f"checksum mismatch: {propeller.performance_file}")
@@ -50,6 +52,8 @@ def load_prop_table(folder: Path, propeller: Propeller) -> PropTable:
     if not blocks:
         raise ValueError(f"no performance data in {propeller.performance_file}")
     columns = [np.array(rows).T for _, rows in blocks]
+    if not all(np.all(np.diff(c[0]) > 0) for c in columns):
+        raise ValueError("advance ratio must ascend within every block")
     return PropTable(
         diameter_m=propeller.diameter_m,
         rpm=np.array([rpm for rpm, _ in blocks]),
