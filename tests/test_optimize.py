@@ -10,6 +10,7 @@ from test_evaluate import DATA, REFERENCE, SCENARIOS, SETUP
 from core.evaluate import evaluate
 from core.optimization.design_space import design_from, objectives, variables
 from core.optimization.problem import optimize
+from core.robustness.ballast_table import grid
 from main import main
 
 
@@ -73,6 +74,10 @@ def test_command_writes_the_front_with_its_provenance(tmp_path, capsys):
     assert len(rows) == run["front_size"] > 0
     assert {"span_m", "payload_kg", "empty_mass_kg", "flight_points"} <= set(rows[0])
     assert "provisional" in (tmp_path / "pareto.html").read_text(encoding="utf-8")
+    with (tmp_path / "ballast.csv").open(newline="", encoding="utf-8") as file:
+        ballast = list(csv.DictReader(file))
+    assert len(ballast) == len(rows) * len(grid())
+    assert {row["design"] for row in ballast} == {row["design"] for row in rows}
 
 
 def test_command_fails_without_a_feasible_design(tmp_path, capsys):

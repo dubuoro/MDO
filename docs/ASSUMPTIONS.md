@@ -16,7 +16,7 @@ Every `TODO_CONFIRMAR` in code or data gets a row here. A row closes when the va
 | 10 | Real motor/propeller/battery/servo/material data (files and versions) | team's motors, propellers and servos in `data/catalog/` (2026-11-26); batteries synthetic; materials pending (M4) | M3 |
 | 11 | Static stiffness test results (EI, GJ) | nominal from `spar_sizing`, ±50% prior | M9 |
 | 12 | Worst-corner values (CLmax, thrust, μ, mass tolerance) | — | M5b |
-| 13 | Objective mode A or B | — | end of M1 |
+| 13 | Objective mode A or B | **Closed 2026-11-30:** mode B (D007), to be revisited at M5a | end of M1 |
 | 14 | Reduced MC `N_loop` and quantile q | 64, P90 | M3 |
 | 15 | `n_max`, safety factor, landing sink rate, admissible materials | — | M4 |
 | 16 | Flaps allowed? Deflection and size limits | — | M2 |
@@ -36,3 +36,4 @@ Every `TODO_CONFIRMAR` in code or data gets a row here. A row closes when the va
 | 30 | Take-off runway margin and minimum tail volumes | margin 5 %; vertical ≥ 0.07 (0.045 handled badly in flight, 0.075 well; engineer, 2026-11-26); horizontal ≥ 0.647 (tail flown in 2026, as the team reports it; its requirement allows 0.35, but nothing checks trim or rotation before M4; engineer, 2026-11-26) | M1 |
 | 31 | Search ranges of the design variables | span 1.0 m to the regulation limit, root chord 0.30–0.70 m, taper ratio 0.4–1.0, rectangular fraction 0–1, horizontal tail 0.05–0.60 m², vertical tail 0.02–0.40 m², tail arm 0.8–2.0 m; payload (mode A) between the regulation minimum payload and mass limit. The best-score end of the mode B fronts lies inside them, except that the taper floor (standing in for a tip-stall check) and the zero rectangular fraction can be reached; heavy mode A designs also reach the root chord and tail arm ceilings | M1 |
 | 32 | Quantization step of each design variable | span and tail arm 0.005 m, root chord 0.0025 m, taper ratio 0.005, rectangular fraction 0.01, tail areas 0.001 m², payload 0.01 kg; about the smallest change a builder would make | M1 |
+| 33 | Ballast table axes and humidity | field pressure altitude 400, 600, 800 m; 15–40 °C in steps of 5; headwind 0, 2, 4 m/s at 10 m; relative humidity 75 % | M1 |

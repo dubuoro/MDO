@@ -6,7 +6,7 @@ A local, CPU-only Python workbench, free of commercial licenses.
 
 ## Status
 
-Early development. Milestone M0 is complete: data schemas, the provisional 2027 scoring ruleset, the atmosphere model, the component catalog and [library timings](docs/benchmarks/m0-library-timings.md). No optimization code yet. Next: [M1 — End-to-end thin slice](docs/phases/phase-1-competition-mvp/m1-thin-slice.md).
+Early development. Milestones M0 and M1 are complete: an end-to-end L0 flow with component mass, a parabolic polar, a simplified take-off, constrained NSGA-II, an evaluation cache and a ballast table. The models are uncalibrated and the regulation is provisional, so no result is a design recommendation. Next: [M2 — Real aerodynamics](docs/phases/phase-1-competition-mvp/m2-aerodynamics.md).
 
 ## Setup
 
@@ -32,7 +32,7 @@ uv pip compile --universal --python-version 3.13 --generate-hashes requirements.
 python main.py optimize --topology mono_high
 ```
 
-Writes the Pareto front (plot, CSV and run record) to `results/`. Options and limits: [L0 optimization](docs/models/optimization.md).
+Writes the Pareto front (plot, CSV, ballast table and run record) to `results/`. Options and limits: [L0 optimization](docs/models/optimization.md).
 
 ## Goals
 

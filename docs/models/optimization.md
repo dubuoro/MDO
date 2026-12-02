@@ -4,7 +4,7 @@
 .venv/Scripts/python main.py optimize --topology mono_high
 ```
 
-Writes `pareto.html`, `pareto.csv` and `run.json` (seed, settings, scenarios, versions, warnings) to `results/<topology>_<mode>/`. Defaults: `reference_dummy` data and scenarios, mode B, seed 1, population 100, 100 generations (about 15 s on the machine of ASSUMPTIONS #9). `--data data/history/2026.toml` calibrates on the 2026 aircraft. Exit code 1, and nothing written, when no design is feasible.
+Writes `pareto.html`, `pareto.csv`, the [ballast table](ballast_table.md) `ballast.csv` and `run.json` (seed, settings, scenarios, versions, warnings) to `results/<topology>_<mode>/`. Defaults: `reference_dummy` data and scenarios, mode B, seed 1, population 100, 100 generations (about 15 s on the machine of ASSUMPTIONS #9). `--data data/history/2026.toml` calibrates on the 2026 aircraft. Exit code 1, and nothing written, when no design is feasible.
 
 ## Search
 

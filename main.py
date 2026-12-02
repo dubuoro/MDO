@@ -13,6 +13,7 @@ from core.catalog import load_catalog, load_reference
 from core.evaluate import make_setup
 from core.optimization.cache import EvaluationCache
 from core.optimization.problem import optimize
+from core.robustness.ballast_table import ballast_table
 from core.schemas import Regulation
 
 ROOT = Path(__file__).parent
@@ -62,13 +63,18 @@ def _row(point) -> dict:
     }
 
 
-def _write(out: Path, rows: list[dict], run: dict) -> None:
-    out.mkdir(parents=True, exist_ok=True)
-    (out / "run.json").write_text(json.dumps(run, indent=2), encoding="utf-8")
-    with (out / "pareto.csv").open("w", newline="", encoding="utf-8") as file:
+def _write_csv(path: Path, rows: list[dict]) -> None:
+    with path.open("w", newline="", encoding="utf-8") as file:
         writer = csv.DictWriter(file, fieldnames=list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)
+
+
+def _write(out: Path, rows: list[dict], ballast: list[dict], run: dict) -> None:
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "run.json").write_text(json.dumps(run, indent=2), encoding="utf-8")
+    _write_csv(out / "pareto.csv", rows)
+    _write_csv(out / "ballast.csv", ballast)
     title = (
         f"L0 Pareto front: {run['topology']}, mode {run['mode']}<br>"
         f"<sup>regulation {run['regulation_status']}; "
@@ -123,7 +129,13 @@ def main(argv: list[str] | None = None) -> int:
         "front_size": len(front),
     }
     out = args.out or ROOT / "results" / f"{args.topology}_{args.mode}"
-    _write(out, [_row(point) for point in front], run)
+    rows = [{"design": index} | _row(point) for index, point in enumerate(front)]
+    ballast = [
+        {"design": index} | row
+        for index, point in enumerate(front)
+        for row in ballast_table(point.design, point.result.resolved, setup)
+    ]
+    _write(out, rows, ballast, run)
     print(f"{len(front)} designs on the front, written to {out}")
     return 0
 
