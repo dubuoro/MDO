@@ -36,3 +36,14 @@ CL_alpha 4.19 per rad (Helmbold 4.04), zero-lift angle -9.8°, CLmax 2.08 (the s
 ## Consistency with AeroBuildup
 
 Verified on the reference monoplane (`tests/test_aero_consistency.py`): AeroBuildup gives a 18 % higher `CL_alpha`, a zero-lift angle 3.3 deg more negative and a neutral point 0.27 MAC aft of the VLM's. The VLM neutral point is the one that agrees with the L0 estimate (`np_err_tol`), so the VLM stays the single solver (D037) and AeroBuildup is only a cross-check. Not validated: no AVL/XFLR5 reference yet.
+
+## Biplane
+
+Status: **verified** (limits and a theorem), not validated: there is no AVL/XFLR5 run and no team biplane.
+
+- **Design:** `topology = "biplane"` adds a rectangular, untapered lower wing (`lower_span_m`, `lower_chord_m`) with the upper wing's airfoil, `gap_m` below it. `stagger_m` > 0 when the upper wing is ahead (quarter chords `stagger_m` apart), `decalage_rad` = upper minus lower incidence.
+- **Geometry:** `wing_area_m2` is the sum of both wings, `mac_m` (the `c_ref`) their area-weighted mean, `aspect_ratio = span_m**2 / wing_area_m2` (single-span shortcut), tail volumes use the totals.
+- **Solver:** the same VLM, NeuralFoil polars and section-stall criterion; the strips of both wings enter the stall search (`stall_y_m` does not say which wing), `CLmax` is the sum of both wings' lift over the total area at the first stalled strip, the minimum tip Reynolds uses the smaller tip chord. The lower wing's panels are told apart by being below mid-gap. A lower wing whose trailing edge reaches the tail raises `AeroFailure`.
+- **Checks** (`tests/test_biplane.py`): the monoplane results are unchanged to 1e-9; with the lower wing ten spans below, `CL_alpha * S` equals the sum of the two isolated wings within 5 %; Munk's stagger theorem (NACA Report 151, 1923): Oswald efficiency 1.1317 at zero stagger against 1.1362 at 0.15 m (0.4 %); stall angle falls as decalage grows (0.405, 0.396, 0.387 rad at -0.05, 0, +0.05): the upper wing root is the limiter and a more loaded lower wing unloads it.
+- **Example** (upper wing as the reference monoplane, lower 1.6 m by 0.35 m, gap 0.30 m, no stagger or decalage): `CL_alpha` 3.06 per rad against 4.13 (over 1.47 m2 instead of 0.91 m2), Oswald efficiency 1.13 against 1.02, neutral point 0.165 m against 0.237 m, `CLmax` 1.83 against 2.05.
+- **Limits:** no struts, no interference drag, no fuselage; the lower wing is straight, rectangular, without dihedral and with the upper wing's airfoil; `evaluate` refuses biplanes (L0 mass, take-off and the analytical neutral point are monoplane models); no separate coarse VLM backend (the L1 resolution is already coarse).
