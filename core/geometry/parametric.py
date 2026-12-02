@@ -1,4 +1,4 @@
-"""Derived geometry of the high-wing monoplane. Equations: docs/models/mass.md."""
+"""Derived geometry of the high-wing monoplane or biplane. Equations: docs/models/mass.md."""
 
 from dataclasses import dataclass
 
@@ -22,6 +22,10 @@ def geometry(design: AircraftDesign) -> Geometry:
     area = 2 * (root * rect_m + (root + tip) / 2 * taper_m)
     chord_squared = root**2 * rect_m + (root**2 + root * tip + tip**2) / 3 * taper_m
     mac = 2 * chord_squared / area
+    if design.topology == "biplane":  # c_ref: area-weighted MAC of both wings
+        lower_area = design.lower_span_m * design.lower_chord_m
+        mac = (area * mac + lower_area * design.lower_chord_m) / (area + lower_area)
+        area += lower_area
     arm = design.tail_arm_m
     return Geometry(
         wing_area_m2=area,

@@ -307,6 +307,8 @@ def evaluate(
     *,
     setup: Setup,
 ) -> EvalResult:
+    if design.topology == "biplane":
+        raise NotImplementedError("biplane: aerodynamics only, see M4/M5")
     if fidelity not in ("L0", "L1"):
         raise NotImplementedError(f"fidelity {fidelity} arrives after M2")
     shape = geometry(design)
