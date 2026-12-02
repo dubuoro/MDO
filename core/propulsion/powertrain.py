@@ -25,11 +25,17 @@ K_STATIC = 1.0
 STATIC_BLEND_J = 0.1
 
 
+def open_circuit_voltage_V(battery: Battery, soc: float) -> float:
+    return battery.cells * (
+        VOC_CELL_EMPTY_V + (VOC_CELL_FULL_V - VOC_CELL_EMPTY_V) * soc
+    )
+
+
 @dataclass(frozen=True)
 class Operating:
     thrust_N: float
     rpm: float
-    current_A: float
+    current_A: float  # drawn from the battery
     power_W: float  # electrical, at the pack terminals
     shaft_power_W: float
     extrapolated: bool  # the propeller table was left (rpm or J)
@@ -44,21 +50,29 @@ def operate(
     rho_kgm3: float,
     soc: float = 1.0,
     k_static: float = K_STATIC,
+    throttle: float = 1.0,
 ) -> Operating:
-    """Equilibrium rpm where the motor torque equals the propeller torque."""
-    if not all(math.isfinite(v) for v in (speed_mps, rho_kgm3, soc, k_static)):
+    """Equilibrium rpm where the motor torque equals the propeller torque.
+
+    `throttle` is an ideal ESC: the motor sees `throttle` times the terminal voltage,
+    so the battery supplies `throttle` times the motor current."""
+    if not all(
+        math.isfinite(v) for v in (speed_mps, rho_kgm3, soc, k_static, throttle)
+    ):
         raise ValueError("inputs must be finite")
     if rho_kgm3 <= 0 or speed_mps < 0 or not 0 <= soc <= 1 or k_static <= 0:
         raise ValueError("density > 0, speed >= 0, 0 <= soc <= 1 and k_static > 0")
-    v_oc = battery.cells * (
-        VOC_CELL_EMPTY_V + (VOC_CELL_FULL_V - VOC_CELL_EMPTY_V) * soc
-    )
-    r_total = motor.resistance_ohm + battery.internal_resistance_ohm
+    if not 0 <= throttle <= 1:
+        raise ValueError("throttle must be in [0, 1]")
+    if throttle == 0:
+        return Operating(0.0, 0.0, 0.0, 0.0, 0.0, False)
+    v_oc = open_circuit_voltage_V(battery, soc)
+    r_total = motor.resistance_ohm + throttle**2 * battery.internal_resistance_ohm
     k_e = 1 / motor.kv_radps_per_V  # V s/rad; the catalog stores Kv in SI
     diameter = table.diameter_m
 
-    def current(omega: float) -> float:
-        return (v_oc - k_e * omega) / r_total
+    def motor_current(omega: float) -> float:
+        return (throttle * v_oc - k_e * omega) / r_total
 
     def propeller(omega: float) -> tuple[float, float, bool]:
         n = omega / (2 * math.pi)
@@ -74,11 +88,11 @@ def operate(
 
     def residual(omega: float) -> float:
         return (
-            k_e * (current(omega) - motor.no_load_current_A)
+            k_e * (motor_current(omega) - motor.no_load_current_A)
             - propeller(omega)[1] / omega
         )
 
-    omega_low, omega_high = 1e-3, v_oc / k_e
+    omega_low, omega_high = 1e-3, throttle * v_oc / k_e
     if residual(omega_low) <= 0:  # the pack cannot even overcome the no-load current
         return Operating(0.0, 0.0, 0.0, 0.0, 0.0, False)
     if residual(omega_high) >= 0:  # the propeller drives the motor: no-load speed
@@ -86,11 +100,43 @@ def operate(
     else:
         omega = brentq(residual, omega_low, omega_high, xtol=1e-12, rtol=1e-13)
     thrust, shaft, extrapolated = propeller(omega)
-    amps = current(omega)
+    amps = throttle * motor_current(omega)
     terminals = (v_oc - amps * battery.internal_resistance_ohm) * amps
     return Operating(
         thrust, omega * 60 / (2 * math.pi), amps, terminals, shaft, extrapolated
     )
+
+
+def throttle_for_thrust(
+    motor: Motor,
+    table: PropTable,
+    battery: Battery,
+    *,
+    thrust_N: float,
+    speed_mps: float,
+    rho_kgm3: float,
+    soc: float = 1.0,
+) -> float:
+    """The throttle in [0, 1] whose thrust equals `thrust_N` at this airspeed."""
+    if not math.isfinite(thrust_N) or thrust_N < 0:
+        raise ValueError("thrust must be finite and not negative")
+    if thrust_N == 0:
+        return 0.0
+
+    def thrust_at(throttle: float) -> float:
+        return operate(
+            motor,
+            table,
+            battery,
+            speed_mps=speed_mps,
+            rho_kgm3=rho_kgm3,
+            soc=soc,
+            throttle=throttle,
+        ).thrust_N
+
+    if thrust_N > thrust_at(1.0):
+        raise ValueError(f"{thrust_N:.1f} N is above the full-throttle thrust")
+    return float(brentq(lambda d: thrust_at(d) - thrust_N, 0.0, 1.0, xtol=1e-12))
 
 
 @dataclass(frozen=True)
