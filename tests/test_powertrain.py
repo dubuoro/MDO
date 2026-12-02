@@ -239,3 +239,12 @@ def test_bad_throttle_raises(throttle):
 
 def test_open_circuit_voltage_matches_the_line():
     assert open_circuit_voltage_V(SIX_S, 0.5) == pytest.approx(6 * (3.5 + 0.7 * 0.5))
+
+
+def test_throttle_for_small_thrust_takes_the_crossing_nearest_full_throttle():
+    target = 5.0
+    found = throttle_for_thrust(
+        MOTOR, TABLE, SIX_S, thrust_N=target, speed_mps=20.0, **AIR
+    )
+    assert run(20.0, throttle=found).thrust_N == pytest.approx(target, abs=1e-6)
+    assert all(run(20.0, throttle=d).thrust_N > target for d in (found + 0.02, 1.0))

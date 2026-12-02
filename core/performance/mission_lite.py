@@ -68,8 +68,15 @@ def mission_lite(
     numbers = (mass_kg, rho_kgm3, clmax, mission_time_s, altitude_m, k_cruise)
     if not all(math.isfinite(v) and v > 0 for v in numbers):
         raise ValueError("mass, density, clmax, time and altitude must be positive")
-    if k_cruise <= 1 or not 0 < usable_fraction <= 1 or not 0 < reserve_fraction <= 1:
+    if k_cruise <= 1 or not 0 < usable_fraction <= 1 or not 0 <= reserve_fraction <= 1:
         raise ValueError("k_cruise > 1 and both fractions in (0, 1]")
+    take = (takeoff.ground_time_s, takeoff.distance_m, takeoff.ground_roll_m)
+    if not all(math.isfinite(v) for v in take) or not (
+        math.isfinite(takeoff.lift_off_speed_mps) and takeoff.lift_off_speed_mps > 0
+    ):
+        raise ValueError(
+            "the take-off result must be finite with a positive lift-off speed"
+        )
     if landing_time_s < 0:
         raise ValueError("landing time must not be negative")
 
@@ -130,6 +137,7 @@ def mission_lite(
     e_req = sum(energy.values()) / 3600 * (1 + reserve_fraction)
     e_usable = (
         battery.capacity_Ah
+        * usable_fraction
         * (
             open_circuit_voltage_V(battery, 1.0)
             + open_circuit_voltage_V(battery, 1.0 - usable_fraction)

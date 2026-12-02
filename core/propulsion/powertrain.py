@@ -5,6 +5,7 @@ Equations, assumptions and limits: docs/models/powertrain.md.
 """
 
 import argparse
+import itertools
 import math
 import sys
 import tomllib
@@ -136,7 +137,15 @@ def throttle_for_thrust(
 
     if thrust_N > thrust_at(1.0):
         raise ValueError(f"{thrust_N:.1f} N is above the full-throttle thrust")
-    return float(brentq(lambda d: thrust_at(d) - thrust_N, 0.0, 1.0, xtol=1e-12))
+    # Thrust is not monotonic at low throttle (windmilling), so take the crossing
+    # closest to full throttle: the first grid cell, from the top, that drops below.
+    grid = [i / 50 for i in range(50, -1, -1)]
+    for high, low in itertools.pairwise(grid):
+        if thrust_at(low) <= thrust_N:
+            return float(
+                brentq(lambda d: thrust_at(d) - thrust_N, low, high, xtol=1e-12)
+            )
+    return 0.0
 
 
 @dataclass(frozen=True)

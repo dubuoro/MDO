@@ -100,14 +100,6 @@ def test_shrinking_the_battery_flips_the_margin():
     assert run(battery=small).margin > 0 > run().margin
 
 
-def test_usable_energy_follows_the_voltage_line():
-    mission = run()
-    mean_voltage = (
-        open_circuit_voltage_V(SIX_S, 1.0) + open_circuit_voltage_V(SIX_S, 0.2)
-    ) / 2
-    assert mission.e_usable_Wh == pytest.approx(SIX_S.capacity_Ah * mean_voltage)
-
-
 def test_peak_power_equals_the_static_operating_point():
     static = operate(MOTOR, TABLE, SIX_S, speed_mps=0.0, rho_kgm3=RHO)
     mission = run()
@@ -131,7 +123,7 @@ def test_unflyable_cruise_raises():
         {"mass_kg": float("nan")},
         {"mission_time_s": 0.0},
         {"k_cruise": 1.0},
-        {"reserve_fraction": 0.0},
+        {"reserve_fraction": -0.1},
         {"usable_fraction": 1.5},
         {"altitude_m": -5.0},
         {"clmax": 0.0},
@@ -160,3 +152,25 @@ def test_command_rejects_a_bad_mission_time(capsys):
 
     assert main(["--mission-time-s", "0"]) == 1
     assert "error" in capsys.readouterr().err
+
+
+def test_usable_energy_scales_with_the_usable_fraction():
+    mean_voltage = (
+        open_circuit_voltage_V(SIX_S, 1.0) + open_circuit_voltage_V(SIX_S, 0.2)
+    ) / 2
+    assert run().e_usable_Wh == pytest.approx(SIX_S.capacity_Ah * 0.8 * mean_voltage)
+    assert run(usable_fraction=0.4).e_usable_Wh < 0.6 * run().e_usable_Wh
+
+
+def test_zero_reserve_is_allowed():
+    plain = run(reserve_fraction=0.0)
+    assert plain.e_req_Wh == pytest.approx(sum(plain.energy_J.values()) / 3600)
+
+
+def test_bad_takeoff_result_raises():
+    from dataclasses import replace
+
+    with pytest.raises(ValueError):
+        run(takeoff=replace(TAKEOFF, lift_off_speed_mps=0.0))
+    with pytest.raises(ValueError):
+        run(takeoff=replace(TAKEOFF, ground_time_s=float("nan")))
