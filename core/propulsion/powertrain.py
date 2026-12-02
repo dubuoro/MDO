@@ -5,6 +5,7 @@ Equations, assumptions and limits: docs/models/powertrain.md.
 """
 
 import argparse
+import itertools
 import math
 import sys
 import tomllib
@@ -25,11 +26,17 @@ K_STATIC = 1.0
 STATIC_BLEND_J = 0.1
 
 
+def open_circuit_voltage_V(battery: Battery, soc: float) -> float:
+    return battery.cells * (
+        VOC_CELL_EMPTY_V + (VOC_CELL_FULL_V - VOC_CELL_EMPTY_V) * soc
+    )
+
+
 @dataclass(frozen=True)
 class Operating:
     thrust_N: float
     rpm: float
-    current_A: float
+    current_A: float  # drawn from the battery
     power_W: float  # electrical, at the pack terminals
     shaft_power_W: float
     extrapolated: bool  # the propeller table was left (rpm or J)
@@ -44,21 +51,29 @@ def operate(
     rho_kgm3: float,
     soc: float = 1.0,
     k_static: float = K_STATIC,
+    throttle: float = 1.0,
 ) -> Operating:
-    """Equilibrium rpm where the motor torque equals the propeller torque."""
-    if not all(math.isfinite(v) for v in (speed_mps, rho_kgm3, soc, k_static)):
+    """Equilibrium rpm where the motor torque equals the propeller torque.
+
+    `throttle` is an ideal ESC: the motor sees `throttle` times the terminal voltage,
+    so the battery supplies `throttle` times the motor current."""
+    if not all(
+        math.isfinite(v) for v in (speed_mps, rho_kgm3, soc, k_static, throttle)
+    ):
         raise ValueError("inputs must be finite")
     if rho_kgm3 <= 0 or speed_mps < 0 or not 0 <= soc <= 1 or k_static <= 0:
         raise ValueError("density > 0, speed >= 0, 0 <= soc <= 1 and k_static > 0")
-    v_oc = battery.cells * (
-        VOC_CELL_EMPTY_V + (VOC_CELL_FULL_V - VOC_CELL_EMPTY_V) * soc
-    )
-    r_total = motor.resistance_ohm + battery.internal_resistance_ohm
+    if not 0 <= throttle <= 1:
+        raise ValueError("throttle must be in [0, 1]")
+    if throttle == 0:
+        return Operating(0.0, 0.0, 0.0, 0.0, 0.0, False)
+    v_oc = open_circuit_voltage_V(battery, soc)
+    r_total = motor.resistance_ohm + throttle**2 * battery.internal_resistance_ohm
     k_e = 1 / motor.kv_radps_per_V  # V s/rad; the catalog stores Kv in SI
     diameter = table.diameter_m
 
-    def current(omega: float) -> float:
-        return (v_oc - k_e * omega) / r_total
+    def motor_current(omega: float) -> float:
+        return (throttle * v_oc - k_e * omega) / r_total
 
     def propeller(omega: float) -> tuple[float, float, bool]:
         n = omega / (2 * math.pi)
@@ -74,11 +89,11 @@ def operate(
 
     def residual(omega: float) -> float:
         return (
-            k_e * (current(omega) - motor.no_load_current_A)
+            k_e * (motor_current(omega) - motor.no_load_current_A)
             - propeller(omega)[1] / omega
         )
 
-    omega_low, omega_high = 1e-3, v_oc / k_e
+    omega_low, omega_high = 1e-3, throttle * v_oc / k_e
     if residual(omega_low) <= 0:  # the pack cannot even overcome the no-load current
         return Operating(0.0, 0.0, 0.0, 0.0, 0.0, False)
     if residual(omega_high) >= 0:  # the propeller drives the motor: no-load speed
@@ -86,11 +101,51 @@ def operate(
     else:
         omega = brentq(residual, omega_low, omega_high, xtol=1e-12, rtol=1e-13)
     thrust, shaft, extrapolated = propeller(omega)
-    amps = current(omega)
+    amps = throttle * motor_current(omega)
     terminals = (v_oc - amps * battery.internal_resistance_ohm) * amps
     return Operating(
         thrust, omega * 60 / (2 * math.pi), amps, terminals, shaft, extrapolated
     )
+
+
+def throttle_for_thrust(
+    motor: Motor,
+    table: PropTable,
+    battery: Battery,
+    *,
+    thrust_N: float,
+    speed_mps: float,
+    rho_kgm3: float,
+    soc: float = 1.0,
+) -> float:
+    """The throttle in [0, 1] whose thrust equals `thrust_N` at this airspeed."""
+    if not math.isfinite(thrust_N) or thrust_N < 0:
+        raise ValueError("thrust must be finite and not negative")
+    if thrust_N == 0:
+        return 0.0
+
+    def thrust_at(throttle: float) -> float:
+        return operate(
+            motor,
+            table,
+            battery,
+            speed_mps=speed_mps,
+            rho_kgm3=rho_kgm3,
+            soc=soc,
+            throttle=throttle,
+        ).thrust_N
+
+    if thrust_N > thrust_at(1.0):
+        raise ValueError(f"{thrust_N:.1f} N is above the full-throttle thrust")
+    # Thrust is not monotonic at low throttle (windmilling), so take the crossing
+    # closest to full throttle: the first grid cell, from the top, that drops below.
+    grid = [i / 50 for i in range(50, -1, -1)]
+    for high, low in itertools.pairwise(grid):
+        if thrust_at(low) <= thrust_N:
+            return float(
+                brentq(lambda d: thrust_at(d) - thrust_N, low, high, xtol=1e-12)
+            )
+    return 0.0
 
 
 @dataclass(frozen=True)
@@ -136,6 +191,19 @@ def thrust_polynomial(
 _PACK_CAPACITY_AH = 3.3
 
 
+def provisional_pack(catalog) -> Battery:
+    """The team's 6S 3300 mAh: the synthetic generic-6s resistance scaled by capacity."""
+    generic = next(b for b in catalog.batteries if b.id == "generic-6s")
+    return generic.model_copy(
+        update={
+            "capacity_Ah": _PACK_CAPACITY_AH,
+            "internal_resistance_ohm": generic.internal_resistance_ohm
+            * generic.capacity_Ah
+            / _PACK_CAPACITY_AH,
+        }
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     root = Path(__file__).resolve().parents[2]
     parser = argparse.ArgumentParser(
@@ -146,15 +214,7 @@ def main(argv: list[str] | None = None) -> int:
     catalog = load_catalog(root / "data" / "catalog")
     motor = next(m for m in catalog.motors if m.id == "tmotor-mn7005-kv230")
     prop = next(p for p in catalog.propellers if p.id == "apc-22x12e")
-    generic = next(b for b in catalog.batteries if b.id == "generic-6s")
-    pack = generic.model_copy(
-        update={
-            "capacity_Ah": _PACK_CAPACITY_AH,
-            "internal_resistance_ohm": generic.internal_resistance_ohm
-            * generic.capacity_Ah
-            / _PACK_CAPACITY_AH,
-        }
-    )
+    pack = provisional_pack(catalog)
     with (root / "data" / "history" / "2026.toml").open("rb") as file:
         measured = tomllib.load(file)["thrust"]
     rho = measured["reference_density_kgm3"]

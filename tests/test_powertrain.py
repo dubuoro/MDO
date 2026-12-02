@@ -161,3 +161,90 @@ def test_propeller_driving_the_motor_returns_the_no_load_speed():
     ke = 1 / MOTOR.kv_radps_per_V
     assert point.rpm == pytest.approx(voc(SIX_S) / ke * 60 / (2 * math.pi))
     assert point.current_A == pytest.approx(0.0, abs=1e-9)
+
+
+# --- throttle (ideal ESC) ---
+from core.propulsion.powertrain import (
+    open_circuit_voltage_V,
+    throttle_for_thrust,
+)
+
+
+def test_full_throttle_is_unchanged():
+    # Captured before the throttle was added (M3 slice 2).
+    for speed, thrust, rpm, amps, watts in (
+        (
+            0.0,
+            63.57742934613391,
+            4878.635379916538,
+            44.81507670168356,
+            1093.1888930864257,
+        ),
+        (
+            10.0,
+            50.08953865115037,
+            4823.266370102523,
+            47.51996237896813,
+            1156.8564091090234,
+        ),
+    ):
+        point = run(speed)
+        assert point.thrust_N == pytest.approx(thrust, rel=1e-12)
+        assert point.rpm == pytest.approx(rpm, rel=1e-12)
+        assert point.current_A == pytest.approx(amps, rel=1e-12)
+        assert point.power_W == pytest.approx(watts, rel=1e-12)
+
+
+def test_default_throttle_equals_explicit_one():
+    assert run(8.0) == run(8.0, throttle=1.0)
+
+
+def test_thrust_and_current_rise_with_throttle():
+    points = [run(8.0, throttle=d) for d in (0.2, 0.4, 0.6, 0.8, 1.0)]
+    for a, b in itertools.pairwise(points):
+        assert b.thrust_N > a.thrust_N and b.current_A > a.current_A
+
+
+def test_zero_throttle_is_all_zeros():
+    point = run(8.0, throttle=0.0)
+    assert (point.thrust_N, point.rpm, point.current_A, point.power_W) == (0, 0, 0, 0)
+
+
+def test_throttle_for_thrust_round_trips():
+    target = run(8.0, throttle=0.55).thrust_N
+    found = throttle_for_thrust(
+        MOTOR, TABLE, SIX_S, thrust_N=target, speed_mps=8.0, **AIR
+    )
+    assert found == pytest.approx(0.55, abs=1e-6)
+
+
+def test_throttle_for_zero_thrust_is_zero():
+    assert (
+        throttle_for_thrust(MOTOR, TABLE, SIX_S, thrust_N=0.0, speed_mps=8.0, **AIR)
+        == 0.0
+    )
+
+
+@pytest.mark.parametrize("thrust", [-1.0, 1e3])
+def test_throttle_for_unreachable_thrust_raises(thrust):
+    with pytest.raises(ValueError):
+        throttle_for_thrust(MOTOR, TABLE, SIX_S, thrust_N=thrust, speed_mps=8.0, **AIR)
+
+
+@pytest.mark.parametrize("throttle", [-0.1, 1.1, float("nan")])
+def test_bad_throttle_raises(throttle):
+    with pytest.raises(ValueError):
+        run(8.0, throttle=throttle)
+
+
+def test_open_circuit_voltage_matches_the_line():
+    assert open_circuit_voltage_V(SIX_S, 0.5) == pytest.approx(6 * (3.5 + 0.7 * 0.5))
+
+
+def test_throttle_for_small_thrust_takes_the_crossing_nearest_full_throttle():
+    target = 5.0
+    found = throttle_for_thrust(
+        MOTOR, TABLE, SIX_S, thrust_N=target, speed_mps=20.0, **AIR
+    )
+    assert run(20.0, throttle=found).thrust_N == pytest.approx(target, abs=1e-6)
+    assert all(run(20.0, throttle=d).thrust_N > target for d in (found + 0.02, 1.0))
