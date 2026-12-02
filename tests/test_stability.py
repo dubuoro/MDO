@@ -56,3 +56,37 @@ def test_bad_matrix_is_rejected():
         longitudinal_modes(np.zeros((3, 3)))
     with pytest.raises(ValueError):
         lateral_modes(np.full((4, 4), np.nan))
+
+
+# --- derivatives from the VLM (needs the reference design) ---
+from test_evaluate import REFERENCE  # noqa: E402
+
+from core.aerodynamics.aero_model import analyze  # noqa: E402
+from core.aerodynamics.stability import derivatives  # noqa: E402
+
+DESIGN = REFERENCE.design
+AIR = {"speed_mps": 13.0, "rho_kgm3": 1.16, "temp_K": 300.0}
+X_NP = analyze(DESIGN, **AIR).x_np_m
+ALPHA = math.radians(4.0)
+
+
+def test_pitch_stiffness_changes_sign_across_the_neutral_point():
+    assert derivatives(DESIGN, x_cg_m=X_NP - 0.05, alpha_rad=ALPHA)["Cma"] < 0
+    assert derivatives(DESIGN, x_cg_m=X_NP + 0.05, alpha_rad=ALPHA)["Cma"] > 0
+
+
+def test_lift_slope_matches_the_l1_model():
+    d = derivatives(DESIGN, x_cg_m=X_NP - 0.05, alpha_rad=ALPHA)
+    assert abs(d["CLa"] / analyze(DESIGN, **AIR).cl_alpha_per_rad - 1) < 0.10
+
+
+def test_fin_gives_directional_stiffness():
+    small = DESIGN.model_copy(update={"vtail_area_m2": DESIGN.vtail_area_m2 / 2})
+    full = derivatives(DESIGN, x_cg_m=X_NP - 0.05, alpha_rad=ALPHA)["Cnb"]
+    half = derivatives(small, x_cg_m=X_NP - 0.05, alpha_rad=ALPHA)["Cnb"]
+    assert full > half and full > 0
+
+
+def test_rate_derivatives_damp():
+    d = derivatives(DESIGN, x_cg_m=X_NP - 0.05, alpha_rad=ALPHA)
+    assert d["Clp"] < 0 and d["Cmq"] < 0 and d["Cnr"] < 0
