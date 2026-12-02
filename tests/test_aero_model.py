@@ -1,6 +1,7 @@
 """L1 aerodynamics: verified against theory and the L0 estimators, not validated."""
 
 import numpy as np
+import pytest
 from test_evaluate import REFERENCE, SETUP
 
 from core.aerodynamics.aero_model import analyze
@@ -56,3 +57,14 @@ def test_smaller_tail_moves_the_neutral_point_forward():
 def test_tip_reynolds_follows_speed():
     slow = analyze(DESIGN, **{**AIR, "speed_mps": 6.5})
     assert abs(slow.min_tip_reynolds / RESULT.min_tip_reynolds - 0.5) < 1e-9
+
+
+def test_monoplane_results_are_unchanged():
+    # Captured before the biplane refactor (M2); the monoplane path must not move.
+    assert RESULT.cl_alpha_per_rad == pytest.approx(4.131364756336516, rel=1e-9)
+    assert RESULT.cl_max == pytest.approx(2.051190337248115, rel=1e-9)
+    assert analyze(DESIGN, **AIR).x_np_m == pytest.approx(0.23653732084528736, rel=1e-9)
+    assert RESULT.oswald_efficiency == pytest.approx(1.0167289460334916, rel=1e-9)
+    assert RESULT.min_tip_reynolds == pytest.approx(285928.46487893345, rel=1e-9)
+    assert RESULT.alpha_stall_rad == pytest.approx(0.3303698121655865, rel=1e-9)
+    assert RESULT.stall_y_m == pytest.approx(0.013397, rel=1e-9)

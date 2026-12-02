@@ -76,3 +76,108 @@ def test_monoplane_geometry_is_unchanged():
 def test_evaluate_refuses_a_biplane(fidelity):
     with pytest.raises(NotImplementedError, match="biplane"):
         evaluate(biplane(), SCENARIOS, fidelity, setup=SETUP)
+
+
+# --- L1 aerodynamics of the biplane ---
+import numpy as np
+
+from core.aerodynamics import aero_database
+from core.aerodynamics.aero_model import AeroFailure, analyze
+
+AIR = {"speed_mps": 13.0, "rho_kgm3": 1.16, "temp_K": 300.0}
+
+
+def alone(span_m: float, chord_m: float) -> AircraftDesign:
+    """A rectangular monoplane of the given wing with the reference tail."""
+    return AircraftDesign.model_validate(
+        {
+            **MONO.model_dump(),
+            "span_m": span_m,
+            "root_chord_m": chord_m,
+            "tip_chord_m": chord_m,
+            "rect_fraction": 1.0,
+        }
+    )
+
+
+def test_biplane_analyze_is_finite_and_adds_lift_over_the_upper_wing():
+    result = analyze(biplane(), **AIR)
+    for value in (
+        result.cl_alpha_per_rad,
+        result.alpha_zero_lift_rad,
+        result.cl_max,
+        result.x_np_m,
+        result.oswald_efficiency,
+        result.min_tip_reynolds,
+    ):
+        assert math.isfinite(value)
+    upper = analyze(MONO, **AIR)
+    assert result.cl_alpha_per_rad * geometry(biplane()).wing_area_m2 > (
+        upper.cl_alpha_per_rad * geometry(MONO).wing_area_m2
+    )
+    assert result.min_tip_reynolds == pytest.approx(
+        AIR["rho_kgm3"]
+        * AIR["speed_mps"]
+        * min(MONO.tip_chord_m, LOWER["lower_chord_m"])
+        / 1.85e-5,
+        rel=0.05,
+    )
+
+
+def test_far_lower_wing_decouples():
+    # A small tail keeps its (shared) lift out of the sum: total ~ upper + lower.
+    def lift_slope(design) -> float:
+        small = design.model_copy(update={"htail_area_m2": 0.01})
+        return analyze(small, **AIR).cl_alpha_per_rad * geometry(small).wing_area_m2
+
+    far = biplane(gap_m=10 * MONO.span_m)
+    lower = alone(LOWER["lower_span_m"], LOWER["lower_chord_m"])
+    assert lift_slope(far) == pytest.approx(
+        lift_slope(MONO) + lift_slope(lower), rel=0.05
+    )
+
+
+def test_munks_stagger_theorem():
+    # M. Munk, NACA Report 151 (1923): induced drag at a given lift does not change
+    # when a wing slides along the flight direction.
+    e0 = analyze(biplane(stagger_m=0.0), **AIR).oswald_efficiency
+    e1 = analyze(biplane(stagger_m=0.15), **AIR).oswald_efficiency
+    assert e1 == pytest.approx(e0, rel=0.05)
+
+
+def test_stall_angle_falls_as_decalage_grows():
+    # The upper wing root is the limiter here: more incidence on it stalls it earlier,
+    # and a more loaded lower wing unloads it by interference. Measured: 0.405, 0.396,
+    # 0.387 rad at decalage -0.05, 0, +0.05.
+    stall = [
+        analyze(biplane(decalage_rad=d), **AIR).alpha_stall_rad
+        for d in (-0.05, 0.0, 0.05)
+    ]
+    assert stall[0] > stall[1] > stall[2]
+
+
+def test_wider_lower_wing_and_high_incidence_stay_finite():
+    result = analyze(biplane(lower_span_m=1.2 * MONO.span_m, decalage_rad=-0.1), **AIR)
+    assert all(
+        np.isfinite(v) for v in (result.cl_max, result.x_np_m, result.cl_alpha_per_rad)
+    )
+
+
+def test_lower_wing_behind_the_tail_raises_aero_failure():
+    with pytest.raises(AeroFailure):
+        analyze(biplane(stagger_m=MONO.tail_arm_m + 0.5), **AIR)
+
+
+def test_cache_key_changes_with_the_gap():
+    assert aero_database._key(biplane(gap_m=0.3)) != aero_database._key(
+        biplane(gap_m=0.4)
+    )
+
+
+def test_stability_derivatives_work_on_a_biplane():
+    from core.aerodynamics.stability import derivatives
+
+    d = derivatives(
+        biplane(), x_cg_m=analyze(biplane(), **AIR).x_np_m - 0.05, alpha_rad=0.05
+    )
+    assert all(math.isfinite(v) for v in d.values()) and d["Cma"] < 0
