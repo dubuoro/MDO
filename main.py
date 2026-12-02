@@ -16,7 +16,7 @@ from core.optimization.problem import optimize
 from core.reporting.report_builder import build_report
 from core.robustness.ballast_table import ballast_table
 from core.robustness.monte_carlo import SEED, compare
-from core.robustness.uncertainty import BALLAST_QUANTILE, N_LOOP, samples
+from core.robustness.uncertainty import BALLAST_QUANTILE, N_LOOP, QUANTILE, samples
 from core.schemas import Regulation
 
 ROOT = Path(__file__).parent
@@ -53,7 +53,7 @@ def _arguments(argv):
     command.add_argument(
         "--robust",
         action="store_true",
-        help="add reduced and full Monte Carlo columns and a P95 ballast table",
+        help="size and constrain take-off at the P90 under uncertainty; add Monte Carlo columns and a P95 ballast table",
     )
     command.add_argument("--out", type=Path, help="default: results/<topology>_<mode>")
     report = commands.add_parser(
@@ -114,7 +114,9 @@ def main(argv: list[str] | None = None) -> int:
     if data.design.topology != args.topology:
         raise SystemExit(f"{args.data} describes a {data.design.topology} aircraft")
     scenarios = load_reference(args.scenarios, load_catalog(DATA / "catalog")).scenarios
-    setup = make_setup(data, regulation)
+    setup = make_setup(
+        data, regulation, takeoff_quantile=QUANTILE if args.robust else None
+    )
     with EvaluationCache(args.cache) as cache:
         front = optimize(
             setup,
@@ -148,6 +150,7 @@ def main(argv: list[str] | None = None) -> int:
     options = {}
     if args.robust:
         run["monte_carlo_seed"] = SEED
+        run["takeoff_quantile"] = QUANTILE
         options = {
             "quantile": BALLAST_QUANTILE,
             "sample_set": samples(N_LOOP, SEED, full=False),

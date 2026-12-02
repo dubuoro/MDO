@@ -23,10 +23,14 @@ Reduced: 64 samples, quantile P90 in the loop. Full: 1024 samples. The quantile 
 
 `ballast_table(..., quantile=0.95, sample_set=...)` bisects the largest mass whose P95 distance fits the regulation limit (no extra margin, D033). `python main.py optimize --robust` writes these rows and the Monte Carlo columns of `pareto.csv`; `main.py report` shows them.
 
+## In the optimizer
+
+`Setup.takeoff_quantile` (set by `--robust`, P90) replaces the nominal distance and runway margin in stage 1: the take-off mass is bisected on the reduced-set quantile and the `takeoff` constraint (`pareto.csv` column `takeoff_distance_m`) is that quantile. It is part of the cache key.
+
 ## Limits
 
 - Uniform, independent, unsourced priors. Quantiles are only as good as them.
 - No stiffness, geometry or CG sampling: they need the L1 aero base and M4, so "full" differs from "reduced" only by size and wind.
-- The optimizer does not yet constrain the quantile: mode B designs sized with the 5 % margin can exceed the limit at P90 (negative margin in the output).
+- The quantile constrains the optimizer only with `--robust` (`Setup.takeoff_quantile`): mode B then bisects the take-off mass on the P90 distance and the `takeoff` constraint is that quantile against the regulation limit. It costs about 40 times more per evaluation (about 0.1 s). Without it, mode B designs sized with the 5 % margin exceed the limit at P90.
 - The deterministic worst corner (ASSUMPTIONS #12) is not implemented.
 - No mission or energy: see D033.

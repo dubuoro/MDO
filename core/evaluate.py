@@ -54,6 +54,9 @@ class Setup:
     target_static_margin: float = 0.09
     min_vtail_volume: float = 0.07
     min_htail_volume: float = 0.647  # the tail flown in 2026
+    # Quantile of the take-off distance under uncertainty (D033): when set, it
+    # sizes the mass and is checked against the regulation limit, with no margin.
+    takeoff_quantile: float | None = None
 
 
 def _digest(*parts: bytes) -> str:
@@ -187,9 +190,23 @@ def _stage_1(design, shape, scenarios, setup):
         return raw, None, []
 
     conditions = conditions_of(scenarios.scenarios, setup)
+    options = {}
+    if setup.takeoff_quantile is not None:
+        # Local import: monte_carlo imports this module.
+        from core.robustness.monte_carlo import distances_m, loop_samples, quantile_m
+
+        options = {
+            "distance_of": lambda mass: quantile_m(
+                distances_m(design, mass, conditions, setup, loop_samples()),
+                setup.takeoff_quantile,
+            ),
+            "limit_m": limits.takeoff_distance_max_m,
+        }
     if design.payload_kg is None:  # mode B: solved on the take-off mass (D006)
         unloaded_kg = model.empty_mass_for_payload_kg(design, 0.0)
-        mtow_kg = largest_takeoff_mass_kg(design, unloaded_kg, conditions, setup)
+        mtow_kg = largest_takeoff_mass_kg(
+            design, unloaded_kg, conditions, setup, **options
+        )
         empty_kg = model.empty_mass_kg(design, mtow_kg)
         payload_kg = max(mtow_kg - empty_kg, 0.0)
     else:
@@ -198,13 +215,16 @@ def _stage_1(design, shape, scenarios, setup):
         mtow_kg = empty_kg + payload_kg
 
     runs = takeoffs(design, mtow_kg, conditions, setup)
-    critical_m = max(t.distance_m for t in runs)
+    if options:
+        critical_m, runway = options["distance_of"](mtow_kg), options["limit_m"]
+    else:
+        critical_m, runway = max(t.distance_m for t in runs), runway_m(setup)
     raw |= {
         "mtow": (mtow_kg, limits.mtow_max_kg),
         "payload": (payload_kg, limits.payload_min_kg),
         "takeoff": (
             critical_m if math.isfinite(critical_m) else None,
-            runway_m(setup),
+            runway,
         ),
     }
 
