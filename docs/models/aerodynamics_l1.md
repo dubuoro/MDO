@@ -32,3 +32,7 @@ CL_alpha 4.19 per rad (Helmbold 4.04), zero-lift angle -9.8°, CLmax 2.08 (the s
 - NeuralFoil `analysis_confidence` is not checked.
 - The VLM drag gave an Oswald efficiency near 1: induced drag only, panels are coarse.
 - No flaps, dynamic stability or tip Reynolds constraint; no parallel workers for the cache yet.
+
+## Consistency with AeroBuildup
+
+Verified on the reference monoplane (`tests/test_aero_consistency.py`): AeroBuildup gives a 18 % higher `CL_alpha`, a zero-lift angle 3.3 deg more negative and a neutral point 0.27 MAC aft of the VLM's. The VLM neutral point is the one that agrees with the L0 estimate (`np_err_tol`), so the VLM stays the single solver (D037) and AeroBuildup is only a cross-check. Not validated: no AVL/XFLR5 reference yet.
