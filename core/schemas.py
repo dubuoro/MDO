@@ -169,6 +169,7 @@ class ResolvedDesign(Model):
     mtow_kg: float = Field(gt=0)
     empty_mass_kg: float = Field(gt=0)
     cref_m: float = Field(gt=0)
+    clmax: float | None = Field(default=None, gt=0)  # L1 only; None at L0
     mass_properties: tuple[MassProperties, ...] = Field(min_length=1)
 
     @model_validator(mode="after")

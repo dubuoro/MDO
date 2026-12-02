@@ -65,16 +65,25 @@ def ballast_table(
         ((_, density, headwind),) = condition
         if quantile is None:
             mtow_kg = largest_takeoff_mass_kg(
-                design, resolved.empty_mass_kg, condition, setup
+                design, resolved.empty_mass_kg, condition, setup, clmax=resolved.clmax
             )
-            (takeoff,) = takeoffs(design, mtow_kg, condition, setup)
+            (takeoff,) = takeoffs(design, mtow_kg, condition, setup, resolved.clmax)
             distance_m, runway = takeoff.distance_m, runway_m(setup)
         else:
             mtow_kg = largest_mass_at_quantile_kg(
-                design, resolved.empty_mass_kg, scenario, setup, quantile, sample_set
+                design,
+                resolved.empty_mass_kg,
+                scenario,
+                setup,
+                quantile,
+                sample_set,
+                resolved.clmax,
             )
             distance_m = quantile_m(
-                distances_m(design, mtow_kg, condition, setup, sample_set), quantile
+                distances_m(
+                    design, mtow_kg, condition, setup, sample_set, resolved.clmax
+                ),
+                quantile,
             )
             runway = setup.regulation.limits.takeoff_distance_max_m
         fits = distance_m <= runway

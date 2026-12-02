@@ -15,7 +15,7 @@ from core.optimization.constraints import constraint_results
 from core.schemas import AircraftDesign, EvalResult, FidelityLevel, ScenarioSet
 
 # Setup fields already identified by `versions`; every other one is an option.
-_VERSIONED = {"data", "regulation", "mass_model", "ruleset", "versions"}
+_VERSIONED = {"data", "regulation", "mass_model", "ruleset", "versions", "aero_cache"}
 
 
 def cache_key(

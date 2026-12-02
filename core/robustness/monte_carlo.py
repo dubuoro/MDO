@@ -20,12 +20,14 @@ def loop_samples() -> np.ndarray:
     return samples(N_LOOP, SEED, full=False)
 
 
-def distances_m(design, mtow_kg, conditions, setup: Setup, sample_set) -> np.ndarray:
+def distances_m(
+    design, mtow_kg, conditions, setup: Setup, sample_set, clmax=None
+) -> np.ndarray:
     """Critical (worst condition) take-off distance of each sample row."""
     obstacle_m = setup.regulation.limits.obstacle_height_m
     out = []
     for row in sample_set:
-        clmax, cd0, thrust, friction, mass, *wind = row
+        clmax_factor, cd0, thrust, friction, mass, *wind = row
         out.append(
             max(
                 simulate_takeoff(
@@ -36,7 +38,8 @@ def distances_m(design, mtow_kg, conditions, setup: Setup, sample_set) -> np.nda
                     headwind_mps=headwind * (wind[0] if wind else 1.0),
                     thrust_factor=setup.thrust_factor * thrust,
                     friction=setup.data.friction.dry * friction,
-                    clmax_factor=clmax,
+                    clmax=clmax,
+                    clmax_factor=clmax_factor,
                     cd0_factor=cd0,
                     obstacle_height_m=obstacle_m,
                 ).distance_m
@@ -51,10 +54,14 @@ def quantile_m(distances: np.ndarray, q: float = QUANTILE) -> float:
     return float(np.quantile(distances, q, method="higher"))
 
 
-def takeoff_quantile_m(design, mtow_kg, scenarios, setup, *, full=False, q=QUANTILE):
+def takeoff_quantile_m(
+    design, mtow_kg, scenarios, setup, *, full=False, q=QUANTILE, clmax=None
+):
     sample_set = samples(N_FULL if full else N_LOOP, SEED, full=full)
     conditions = conditions_of(scenarios, setup)
-    return quantile_m(distances_m(design, mtow_kg, conditions, setup, sample_set), q)
+    return quantile_m(
+        distances_m(design, mtow_kg, conditions, setup, sample_set, clmax), q
+    )
 
 
 def robustness_margin(quantile_distance_m: float, setup: Setup) -> float:
@@ -65,7 +72,13 @@ def robustness_margin(quantile_distance_m: float, setup: Setup) -> float:
 
 
 def largest_mass_at_quantile_kg(
-    design: AircraftDesign, lightest_kg, scenario: Scenario, setup, q, sample_set
+    design: AircraftDesign,
+    lightest_kg,
+    scenario: Scenario,
+    setup,
+    q,
+    sample_set,
+    clmax=None,
 ) -> float:
     conditions = conditions_of((scenario,), setup)
     return largest_takeoff_mass_kg(
@@ -74,8 +87,9 @@ def largest_mass_at_quantile_kg(
         conditions,
         setup,
         distance_of=lambda mass: quantile_m(
-            distances_m(design, mass, conditions, setup, sample_set), q
+            distances_m(design, mass, conditions, setup, sample_set, clmax), q
         ),
+        clmax=clmax,
         limit_m=setup.regulation.limits.takeoff_distance_max_m,
     )
 
@@ -83,11 +97,11 @@ def largest_mass_at_quantile_kg(
 AGREEMENT_TOLERANCE = 0.05  # relative; TODO_CONFIRM (ASSUMPTIONS #35)
 
 
-def compare(design, mtow_kg, scenarios, setup: Setup) -> dict:
+def compare(design, mtow_kg, scenarios, setup: Setup, clmax=None) -> dict:
     """Reduced and full quantiles of one aircraft, and whether the loop's is
     optimistic by more than the tolerance."""
-    reduced = takeoff_quantile_m(design, mtow_kg, scenarios, setup)
-    full = takeoff_quantile_m(design, mtow_kg, scenarios, setup, full=True)
+    reduced = takeoff_quantile_m(design, mtow_kg, scenarios, setup, clmax=clmax)
+    full = takeoff_quantile_m(design, mtow_kg, scenarios, setup, full=True, clmax=clmax)
     return {
         "takeoff_q_reduced_m": reduced,
         "takeoff_q_full_m": full,

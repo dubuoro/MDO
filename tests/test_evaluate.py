@@ -58,9 +58,9 @@ def test_design_is_not_changed():
     assert (hash(candidate), candidate.model_dump()) == before
 
 
-def test_only_l0_exists_for_now():
-    with pytest.raises(NotImplementedError, match="L1"):
-        evaluate(design(), SCENARIOS, "L1", setup=SETUP)
+def test_levels_above_l1_do_not_exist_yet():
+    with pytest.raises(NotImplementedError, match="L2"):
+        evaluate(design(), SCENARIOS, "L2", setup=SETUP)
 
 
 def test_payload_output_fills_the_runway_with_the_margin():
