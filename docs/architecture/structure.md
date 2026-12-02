@@ -13,7 +13,7 @@ Target layout, relative to the repository root. Create files when their mileston
 │   ├── architecture/
 │   ├── phases/              # milestones per project phase
 │   ├── adrs/                # architecture decision records
-│   ├── ASSUMPTIONS.md       # assumptions and TODO_CONFIRMAR
+│   ├── ASSUMPTIONS.md       # assumptions and TODO_CONFIRM
 │   ├── DECISIONS.md         # decisions and spec inconsistencies
 │   └── models/              # one .md per module: equations, assumptions, limits
 ├── data/

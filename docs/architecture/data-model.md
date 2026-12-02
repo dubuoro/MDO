@@ -8,7 +8,7 @@
 ## Axes
 
 - Geometry and mass: +X nose to tail, +Y right wing, +Z up.
-- JSBSim body frame: +X forward. `TODO_CONFIRMAR` on the pinned version: the JSBSim structural frame (CG, gear, aero reference point) may already use +X aft. Check the docs, including the sign of Ixz.
+- JSBSim body frame: +X forward. `TODO_CONFIRM` on the pinned version: the JSBSim structural frame (CG, gear, aero reference point) may already use +X aft. Check the docs, including the sign of Ixz.
 - Conversion happens only in `export_manager.py` / `jsbsim_runner.py`, with a test comparing CG and inertia before and after.
 
 ## Static margin

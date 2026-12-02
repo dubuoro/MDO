@@ -87,7 +87,7 @@ def test_every_item_is_either_sourced_or_synthetic():
         ({"source": None}, "source"),
         ({"synthetic": True}, "source"),
         ({"max_current_A": None}, "max_current_A"),
-        ({"todo_confirmar": ["max_curent_A"]}, "todo_confirmar"),
+        ({"todo_confirm": ["max_curent_A"]}, "todo_confirm"),
         ({"resistance_ohm": -1}, "resistance_ohm"),
     ],
 )
@@ -98,7 +98,7 @@ def test_untraceable_or_unflagged_values_are_rejected(changes, message):
 
 
 def test_a_flagged_missing_value_is_accepted():
-    data = motor_data(todo_confirmar=["max_current_A"])
+    data = motor_data(todo_confirm=["max_current_A"])
     del data["max_current_A"]
     assert Motor.model_validate(data).max_current_A is None
 
@@ -120,7 +120,7 @@ def test_apc_propellers_point_to_the_unmodified_manufacturer_files():
         if prop.brand == "APC":
             assert prop.performance_file is not None
         else:
-            assert "performance_file" in prop.todo_confirmar
+            assert "performance_file" in prop.todo_confirm
 
 
 def test_changed_performance_file_is_rejected(tmp_path):

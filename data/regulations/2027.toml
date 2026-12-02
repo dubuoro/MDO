@@ -11,7 +11,7 @@
 edition = 2027
 status = "provisional"
 scoring_ruleset = "sae_regular_2027"
-todo_confirmar = ["scoring_ruleset", "scoring_params", "limits"]
+todo_confirm = ["scoring_ruleset", "scoring_params", "limits"]
 
 [limits]
 span_max_m = 4.0  # R[7.2.0.1]

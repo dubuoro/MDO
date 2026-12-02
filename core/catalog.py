@@ -1,7 +1,7 @@
 """Component catalog and reference aircraft, read from TOML.
 
 Every item is traceable: it cites a source or is marked synthetic, and each missing or
-unconfirmed value is listed in `todo_confirmar`.
+unconfirmed value is listed in `todo_confirm`.
 """
 
 import hashlib
@@ -47,10 +47,10 @@ def check_traceable(model, synthetic: bool) -> None:
         for name in type(model).model_fields
         if name != "source"
         and getattr(model, name) is None
-        and name not in model.todo_confirmar
+        and name not in model.todo_confirm
     ]
     if unflagged:
-        raise ValueError(f"{label}: missing values not in todo_confirmar: {unflagged}")
+        raise ValueError(f"{label}: missing values not in todo_confirm: {unflagged}")
 
 
 class Item(Model):
@@ -59,7 +59,7 @@ class Item(Model):
     model: Name
     source: Source | None = None
     synthetic: bool = False
-    todo_confirmar: tuple[Name, ...] = ()
+    todo_confirm: tuple[Name, ...] = ()
 
     @model_validator(mode="after")
     def _traceable(self):

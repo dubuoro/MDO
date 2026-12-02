@@ -66,16 +66,16 @@ def test_team_aircraft_is_sourced_and_matches_the_reports():
     assert data.loaded_mass.nature == "estimated"
     point = data.design_point
     assert (point.empty_mass_kg, point.mtow_kg) == (3.761, 13.24)
-    assert set(point.todo_confirmar) == {"empty_mass_kg", "mtow_kg"}
+    assert set(point.todo_confirm) == {"empty_mass_kg", "mtow_kg"}
 
 
 def test_team_open_items_stay_flagged():
     data = load_aircraft_data(TEAM)
-    assert "reference_density_kgm3" in data.thrust.todo_confirmar
-    assert "cd0" in data.drag.todo_confirmar
-    assert "items" in data.equipment.todo_confirmar
+    assert "reference_density_kgm3" in data.thrust.todo_confirm
+    assert "cd0" in data.drag.todo_confirm
+    assert "items" in data.equipment.todo_confirm
     assert data.telemetry.mass_kg is None
-    assert "mass_kg" in data.telemetry.todo_confirmar
+    assert "mass_kg" in data.telemetry.todo_confirm
 
 
 @pytest.mark.parametrize(
@@ -83,10 +83,10 @@ def test_team_open_items_stay_flagged():
     [
         ("drag", {"nature": "measured"}, "source"),
         ("drag", {"cd0": -0.1}, "cd0"),
-        ("drag", {"todo_confirmar": ["cd_zero"]}, "todo_confirmar"),
+        ("drag", {"todo_confirm": ["cd_zero"]}, "todo_confirm"),
         (
             "thrust",
-            {"reference_density_kgm3": None, "todo_confirmar": []},
+            {"reference_density_kgm3": None, "todo_confirm": []},
             "reference_density_kgm3",
         ),
     ],

@@ -21,7 +21,7 @@ from core.robustness.monte_carlo import (
 )
 from core.schemas import AircraftDesign, ResolvedDesign, Scenario
 
-# Axes of the table: TODO_CONFIRMAR (ASSUMPTIONS #33).
+# Axes of the table: TODO_CONFIRM (ASSUMPTIONS #33).
 FIELD_ALTITUDES_M = (400.0, 600.0, 800.0)  # pressure altitude
 TEMPS_DEGC = (15, 20, 25, 30, 35, 40)
 HEADWINDS_MPS = (0.0, 2.0, 4.0)  # at the wind reference height

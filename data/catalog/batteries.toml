@@ -12,7 +12,7 @@ c_rating = 30
 internal_resistance_ohm = 0.018
 mass_g = 750
 synthetic = true
-todo_confirmar = ["capacity_Ah", "c_rating", "internal_resistance_ohm", "mass_kg"]
+todo_confirm = ["capacity_Ah", "c_rating", "internal_resistance_ohm", "mass_kg"]
 
 [[batteries]]
 id = "generic-4s"
@@ -25,7 +25,7 @@ c_rating = 30
 internal_resistance_ohm = 0.012
 mass_g = 500
 synthetic = true
-todo_confirmar = ["capacity_Ah", "c_rating", "internal_resistance_ohm", "mass_kg"]
+todo_confirm = ["capacity_Ah", "c_rating", "internal_resistance_ohm", "mass_kg"]
 
 # 2S is below the propulsion minimum of R[7.5.2.2] (2026), so it feeds the flight controls.
 [[batteries]]
@@ -39,4 +39,4 @@ c_rating = 20
 internal_resistance_ohm = 0.040
 mass_g = 55
 synthetic = true
-todo_confirmar = ["capacity_Ah", "c_rating", "internal_resistance_ohm", "mass_kg"]
+todo_confirm = ["capacity_Ah", "c_rating", "internal_resistance_ohm", "mass_kg"]

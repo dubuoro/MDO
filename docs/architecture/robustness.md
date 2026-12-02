@@ -8,14 +8,14 @@ Psychrometric model (T in K, RH 0–1, P in Pa): saturation pressure `e_s(T)`, p
 
 ## Scenarios
 
-At least two operating points in a `ScenarioSet` (e.g. A: 18 °C / 50% RH; B: 34 °C / 75% RH at field altitude), declared in °C/% in TOML and converted at the boundary. Field altitude and typical weather: `TODO_CONFIRMAR`.
+At least two operating points in a `ScenarioSet` (e.g. A: 18 °C / 50% RH; B: 34 °C / 75% RH at field altitude), declared in °C/% in TOML and converted at the boundary. Field altitude and typical weather: `TODO_CONFIRM`.
 
 ## Uncertainty (`uncertainty.py`)
 
 Priors, each with a recorded source or rationale and updated by telemetry: CLmax, CD0, static and dynamic thrust, real mass, CG position, runway friction, battery `R_int` (including thermal sensitivity), propeller efficiency, stiffness (EI, GJ), wind. Exposes:
 
 - the common sample set for the reduced MC (only parameters needing no aero/structural re-run);
-- the deterministic worst corner (`TODO_CONFIRMAR` values), for stress testing and diagnostics.
+- the deterministic worst corner (`TODO_CONFIRM` values), for stress testing and diagnostics.
 
 ## Monte Carlo and margin policy
 

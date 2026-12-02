@@ -80,7 +80,7 @@ def largest_mass_at_quantile_kg(
     )
 
 
-AGREEMENT_TOLERANCE = 0.05  # relative; TODO_CONFIRMAR (ASSUMPTIONS #35)
+AGREEMENT_TOLERANCE = 0.05  # relative; TODO_CONFIRM (ASSUMPTIONS #35)
 
 
 def compare(design, mtow_kg, scenarios, setup: Setup) -> dict:

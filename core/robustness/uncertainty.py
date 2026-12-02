@@ -1,6 +1,6 @@
 """Priors on the take-off model and the common sample sets that propagate them.
 
-Every half-width is TODO_CONFIRMAR (ASSUMPTIONS #34): provisional, uniform, no source.
+Every half-width is TODO_CONFIRM (ASSUMPTIONS #34): provisional, uniform, no source.
 """
 
 from dataclasses import dataclass

@@ -26,25 +26,25 @@ def test_regulation_file_validates_and_matches_its_name(path):
 def test_target_edition_is_flagged_as_provisional():
     regulation = load(REGULATIONS / "2027.toml")
     assert regulation.status == "provisional"
-    assert "scoring_params" in regulation.todo_confirmar
+    assert "scoring_params" in regulation.todo_confirm
 
 
 @pytest.mark.parametrize(
     "change",
     [
-        {"todo_confirmar": ["scoring_parms"]},  # not a field
+        {"todo_confirm": ["scoring_parms"]},  # not a field
         {"status": "confirmed"},  # still has open items
     ],
 )
 def test_inconsistent_open_items_are_rejected(change):
     data = load(REGULATIONS / "2027.toml").model_dump()
-    with pytest.raises(ValidationError, match="todo_confirmar"):
+    with pytest.raises(ValidationError, match="todo_confirm"):
         Regulation.model_validate({**data, **change})
 
 
 def test_target_edition_limits_come_from_the_2026_regulation():
     regulation = load(REGULATIONS / "2027.toml")
-    assert "limits" in regulation.todo_confirmar
+    assert "limits" in regulation.todo_confirm
     assert regulation.limits.model_dump() == {
         "span_max_m": 4.0,
         "power_max_W": 600.0,

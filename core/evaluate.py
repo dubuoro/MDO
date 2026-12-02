@@ -93,7 +93,7 @@ def _warnings(setup: Setup) -> list[str]:
     open_blocks = [
         name
         for name in type(setup.data).model_fields
-        if getattr(getattr(setup.data, name), "todo_confirmar", ())
+        if getattr(getattr(setup.data, name), "todo_confirm", ())
     ]
     if open_blocks:
         warnings.append(f"aircraft data has open items: {', '.join(open_blocks)}")

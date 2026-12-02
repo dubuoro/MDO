@@ -1,11 +1,11 @@
 # Geometry, mass, landing gear and structures
 
-Bracketed values marked `TODO_CONFIRMAR` are provisional; see [assumptions](../ASSUMPTIONS.md).
+Bracketed values marked `TODO_CONFIRM` are provisional; see [assumptions](../ASSUMPTIONS.md).
 
 ## Stage 1 sequence
 
 1. Parametric geometry per topology; add joint/splice mass when span exceeds the maximum section length.
-2. Landing gear: tip-back in [12°, 16°], turnover < 55°, propeller and tail clearance (`TODO_CONFIRMAR` ranges).
+2. Landing gear: tip-back in [12°, 16°], turnover < 55°, propeller and tail clearance (`TODO_CONFIRM` ranges).
 3. Fast neutral point ([aerodynamics](aerodynamics.md)).
 4. Slide the battery to reach `SM ∈ [6%, 15%]` in the full-load case; check internal bounding-box collisions. The reachable-CG window is **widened by `np_err_tol`**; the strict cut happens in stage 2b with the real X_np.
 5. Compute CG and inertia for every load case.
@@ -13,7 +13,7 @@ Bracketed values marked `TODO_CONFIRMAR` are provisional; see [assumptions](../A
 
 ## Load cases
 
-`LoadCase` defines at least full (nominal), partial and empty payload, with bay position (`x_payload_m`) and ballast mass. The nominal case meets `SM ∈ [6%, 15%]`; others meet `[SM_env,lo, SM_env,hi]` (`TODO_CONFIRMAR`, provisional [3%, 20%]). Rotation is critical at the **most forward CG** across cases.
+`LoadCase` defines at least full (nominal), partial and empty payload, with bay position (`x_payload_m`) and ballast mass. The nominal case meets `SM ∈ [6%, 15%]`; others meet `[SM_env,lo, SM_env,hi]` (`TODO_CONFIRM`, provisional [3%, 20%]). Rotation is critical at the **most forward CG** across cases.
 
 ## CG refinement (first step of stage 2b)
 
@@ -28,7 +28,7 @@ With the real X_np (independent of battery position), recompute the battery shif
 
 ## `spar_sizing.py`
 
-- Loads: Schrenk-like lift distribution scaled by `n_max · MTOW` with inertial relief of distributed and point masses; hard landing; boom/tail torque. `n_max`, safety factor and sink rate: `TODO_CONFIRMAR`.
+- Loads: Schrenk-like lift distribution scaled by `n_max · MTOW` with inertial relief of distributed and point masses; hard landing; boom/tail torque. `n_max`, safety factor and sink rate: `TODO_CONFIRM`.
 - Sizes the section (tube/box) for the target safety factor in bending, shear and, if applicable, buckling/torsion. Material properties come from `data/catalog/` with `source`.
 - Outputs spar mass and nominal `EI(y)`, `GJ(y)` (`stiffness_source: "estimate"`, replaced by `"measured"` after a static test).
 - Warns on extrapolation outside the validity range.
@@ -39,4 +39,4 @@ Diagnostic indicator: wing torsion margin (maximum Cm) and tail-boom bending mar
 
 ## Manufacturability and logistics (stage 1 or `G`)
 
-Minimum bend radius and buildable thickness, transport section length, joint mass and complexity, field repair access, assembly time (`TODO_CONFIRMAR` limits).
+Minimum bend radius and buildable thickness, transport section length, joint mass and complexity, field repair access, assembly time (`TODO_CONFIRM` limits).
