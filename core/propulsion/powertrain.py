@@ -182,6 +182,19 @@ def thrust_polynomial(
 _PACK_CAPACITY_AH = 3.3
 
 
+def provisional_pack(catalog) -> Battery:
+    """The team's 6S 3300 mAh: the synthetic generic-6s resistance scaled by capacity."""
+    generic = next(b for b in catalog.batteries if b.id == "generic-6s")
+    return generic.model_copy(
+        update={
+            "capacity_Ah": _PACK_CAPACITY_AH,
+            "internal_resistance_ohm": generic.internal_resistance_ohm
+            * generic.capacity_Ah
+            / _PACK_CAPACITY_AH,
+        }
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     root = Path(__file__).resolve().parents[2]
     parser = argparse.ArgumentParser(
@@ -192,15 +205,7 @@ def main(argv: list[str] | None = None) -> int:
     catalog = load_catalog(root / "data" / "catalog")
     motor = next(m for m in catalog.motors if m.id == "tmotor-mn7005-kv230")
     prop = next(p for p in catalog.propellers if p.id == "apc-22x12e")
-    generic = next(b for b in catalog.batteries if b.id == "generic-6s")
-    pack = generic.model_copy(
-        update={
-            "capacity_Ah": _PACK_CAPACITY_AH,
-            "internal_resistance_ohm": generic.internal_resistance_ohm
-            * generic.capacity_Ah
-            / _PACK_CAPACITY_AH,
-        }
-    )
+    pack = provisional_pack(catalog)
     with (root / "data" / "history" / "2026.toml").open("rb") as file:
         measured = tomllib.load(file)["thrust"]
     rho = measured["reference_density_kgm3"]

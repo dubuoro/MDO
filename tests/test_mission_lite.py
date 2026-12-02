@@ -144,3 +144,19 @@ def test_bad_inputs_raise(kwargs):
 
 def test_landing_time_default_is_the_documented_one():
     assert LANDING_TIME_S == 15.0
+
+
+def test_command_prints_the_four_phases_and_the_margin(capsys):
+    from core.performance.mission_lite import main
+
+    assert main([]) == 0
+    out = capsys.readouterr().out
+    for word in ("takeoff", "climb", "cruise", "landing", "margin", "peak power"):
+        assert word in out
+
+
+def test_command_rejects_a_bad_mission_time(capsys):
+    from core.performance.mission_lite import main
+
+    assert main(["--mission-time-s", "0"]) == 1
+    assert "error" in capsys.readouterr().err

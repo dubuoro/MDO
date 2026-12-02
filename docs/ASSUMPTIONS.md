@@ -7,7 +7,7 @@ Every `TODO_CONFIRM` in code or data gets a row here. A row closes when the valu
 | 1 | Target edition (2026 or 2027) and whether its regulation is published | edition 2027 (engineer, 2026-11-26), regulation not published; `status: "provisional"` | M0 |
 | 2 | Flight score formula and zero-score conditions | formula and constants from the 2026 regulation, Rev02 §7.2 and §7.7 (`data/regulations/2027.toml`) | M0 |
 | 3 | Runway, power/current, dimension and weight limits | 2026 values in `data/regulations/2027.toml` `[limits]`: span ≤ 4.0 m, power ≤ 600 W, MTOW ≤ 20 kg, payload ≥ 5 kg, 0.9 m obstacle at 55 m (Rev02 §7.2, §7.6, §7.8, §10.2.1) | M1 |
-| 4 | Mission format (laps, time, legs, `N_laps`), landing distance and approach speed (`k_app`) | — | M3 |
+| 4 | Mission format (laps, time, legs, `N_laps`), landing distance and approach speed (`k_app`) | time and path partly answered by #48; laps, landing distance and `k_app` still open | M3 |
 | 5 | Field altitude, temperature, humidity | altitude about 600 m, São José dos Campos (engineer, 2026-11-26); temperature and humidity examples: 18 °C / 50%, 34 °C / 75% | M1 |
 | 6 | Historical weights and flights (`N_hist`) | `uncalibrated`; component estimates for the 2026 aircraft in `data/history/2026.toml`, a weighed breakdown is still missing | M4 |
 | 7 | Available test equipment (thrust bench, pendulum, Pitot, GPS, stiffness rig) | — | M3 |
@@ -51,3 +51,8 @@ Every `TODO_CONFIRM` in code or data gets a row here. A row closes when the valu
 | 45 | `Voc(SoC)` of a LiPo cell (`TODO_CONFIRM`) | straight line from 3.5 V at SoC 0 to 4.2 V at SoC 1, no source | M3 |
 | 46 | `R_int` of the 3300 mAh pack (`TODO_CONFIRM`) | the synthetic `generic-6s` value (0.018 ohm at 5000 mAh) scaled by the capacity ratio, 0.0273 ohm; no measured discharge | M3 |
 | 47 | Static thrust anchor `K_STATIC` and its fade-out `STATIC_BLEND_J` (`TODO_CONFIRM`) | `K_STATIC = 1.0` until a bench test, fading out by J = 0.1 | M3 |
+| 48 | Mission time of `mission_lite` | engineer, 2026-12-02: take off, fly in the air along any path, land in the take-off direction, about 60 to 70 s; 70 s used (conservative end). Not confirmed by the regulation | M3 |
+| 49 | Cruise altitude and cruise speed of `mission_lite` (`TODO_CONFIRM`) | 30 m and 1.3 stall speeds; no source | M3 |
+| 50 | Landing time of `mission_lite` (`TODO_CONFIRM`) | 15 s of approach and landing with the motor at idle, no propulsion energy; no source | M3 |
+| 51 | Energy reserve of `mission_lite` (`TODO_CONFIRM`) | 20 % of the phase energy, standing in for turns, avionics and servos; no source | M3 |
+| 52 | Usable discharge fraction (`TODO_CONFIRM`, closes the battery half of #18) | 0.8 of the pack, `Voc` averaged between SoC 1 and 0.2; no source | M3 |

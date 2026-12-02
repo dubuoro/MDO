@@ -5,20 +5,24 @@ The provisional constants are TODO_CONFIRM values (ASSUMPTIONS #48-52).
 Equations, assumptions and limits: docs/models/mission_lite.md.
 """
 
+import argparse
 import math
+import sys
 from dataclasses import dataclass
+from pathlib import Path
 
 from core.aerodynamics.polar import drag_coefficient
-from core.aircraft_data import AircraftData
-from core.catalog import Battery, Motor
+from core.aircraft_data import AircraftData, load_aircraft_data
+from core.catalog import Battery, Motor, load_catalog
 from core.geometry.parametric import geometry
-from core.performance.takeoff import Takeoff
+from core.performance.takeoff import Takeoff, simulate_takeoff
 from core.propulsion.powertrain import (
     open_circuit_voltage_V,
     operate,
+    provisional_pack,
     throttle_for_thrust,
 )
-from core.propulsion.prop_data import PropTable
+from core.propulsion.prop_data import PropTable, load_prop_table
 from core.schemas import AircraftDesign
 
 G_MPS2 = 9.80665
@@ -144,3 +148,54 @@ def mission_lite(
         cruise_time_s=cruise_time,
         cruise_throttle=throttle,
     )
+
+
+def main(argv: list[str] | None = None) -> int:
+    root = Path(__file__).resolve().parents[2]
+    parser = argparse.ArgumentParser(description="Energy of one flight round")
+    parser.add_argument("--mission-time-s", type=float, default=70.0)
+    parser.add_argument("--soc", type=float, default=1.0)
+    args = parser.parse_args(argv)
+    data = load_aircraft_data(root / "data" / "reference_dummy" / "model.toml")
+    catalog = load_catalog(root / "data" / "catalog")
+    motor = next(m for m in catalog.motors if m.id == "tmotor-mn7005-kv230")
+    prop = next(p for p in catalog.propellers if p.id == "apc-22x12e")
+    table = load_prop_table(root / "data" / "catalog", prop)
+    mass_kg, rho = data.design_point.mtow_kg, 1.1081
+    try:
+        takeoff = simulate_takeoff(
+            data.design, data, mass_kg=mass_kg, rho_kgm3=rho, obstacle_height_m=0.9
+        )
+        mission = mission_lite(
+            data.design,
+            data,
+            motor,
+            table,
+            provisional_pack(catalog),
+            mass_kg=mass_kg,
+            rho_kgm3=rho,
+            takeoff=takeoff,
+            clmax=data.wing_lift.clmax,
+            mission_time_s=args.mission_time_s,
+            soc=args.soc,
+        )
+    except ValueError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    print(f"{mass_kg} kg, {rho} kg/m3, 6S 3300 mAh (provisional), {motor.model}")
+    for phase, joules in mission.energy_J.items():
+        print(f"{phase:<10}{joules / 3600:>8.2f} Wh")
+    print(
+        f"required {mission.e_req_Wh:.2f} Wh with reserve, usable {mission.e_usable_Wh:.1f} Wh"
+    )
+    print(f"margin {mission.margin:+.2f} (<= 0 passes)")
+    print(
+        f"cruise {mission.cruise_time_s:.0f} s at throttle {mission.cruise_throttle:.2f}; "
+        f"peak power {mission.peak_power_W:.0f} W, {mission.peak_current_A:.1f} A, "
+        f"{mission.c_rate:.1f} C"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
