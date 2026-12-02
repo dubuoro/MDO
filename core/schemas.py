@@ -68,9 +68,13 @@ class Model(BaseModel):
 
 
 class AircraftDesign(Model):
-    """High-wing monoplane with a conventional tail; other topologies arrive in M2."""
+    """High-wing monoplane or biplane with a conventional tail.
 
-    topology: Literal["mono_high"]
+    A biplane adds a rectangular lower wing below the upper one: `gap_m` vertical,
+    `stagger_m` > 0 when the upper wing is ahead, `decalage_rad` upper minus lower
+    incidence. Aerodynamics only (M2): `evaluate` refuses biplanes."""
+
+    topology: Literal["mono_high", "biplane"]
     span_m: float = Field(gt=0)
     root_chord_m: float = Field(gt=0)
     tip_chord_m: float = Field(gt=0)
@@ -83,13 +87,37 @@ class AircraftDesign(Model):
     tail_arm_m: float = Field(gt=0)  # wing to tail aerodynamic centres
     # Design variable in objective mode A; None while the payload is an output.
     payload_kg: float | None = Field(default=None, ge=0)
+    lower_span_m: float | None = Field(default=None, gt=0)
+    lower_chord_m: float | None = Field(default=None, gt=0)
+    gap_m: float | None = Field(default=None, gt=0)
+    stagger_m: float | None = None
+    decalage_rad: float | None = None
 
     @model_validator(mode="before")
     @classmethod
     def _convert_boundary_units(cls, data):
         return convert_units(
-            data, (("wing_incidence_deg", "wing_incidence_rad", math.radians),)
+            data,
+            (
+                ("wing_incidence_deg", "wing_incidence_rad", math.radians),
+                ("decalage_deg", "decalage_rad", math.radians),
+            ),
         )
+
+    @model_validator(mode="after")
+    def _lower_wing_matches_topology(self):
+        lower = (
+            self.lower_span_m,
+            self.lower_chord_m,
+            self.gap_m,
+            self.stagger_m,
+            self.decalage_rad,
+        )
+        if self.topology == "biplane" and any(v is None for v in lower):
+            raise ValueError("a biplane needs all five lower-wing fields")
+        if self.topology == "mono_high" and any(v is not None for v in lower):
+            raise ValueError("a monoplane takes no lower-wing fields")
+        return self
 
 
 class Scenario(Model):

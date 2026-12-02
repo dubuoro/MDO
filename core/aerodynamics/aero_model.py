@@ -93,6 +93,29 @@ def _airplane(design: AircraftDesign, mac_m: float, area_m2: float, x_ref_m: flo
     tail_span = math.sqrt(design.htail_aspect_ratio * design.htail_area_m2)
     tail_chord = design.htail_area_m2 / tail_span
     x_tail = root / 4 + design.tail_arm_m - tail_chord / 4
+    wings = [wing]
+    if design.topology == "biplane":
+        chord = design.lower_chord_m
+        # Quarter chords are `stagger_m` apart, the upper wing's ahead when positive.
+        x_le = root / 4 + design.stagger_m - chord / 4
+        if x_le + chord >= x_tail:
+            raise AeroFailure("the lower wing reaches the horizontal tail")
+        lower_twist = math.degrees(design.wing_incidence_rad - design.decalage_rad)
+        wings.append(
+            asb.Wing(
+                name="lower",
+                symmetric=True,
+                xsecs=[
+                    asb.WingXSec(
+                        xyz_le=[x_le, y, -design.gap_m],
+                        chord=chord,
+                        twist=lower_twist,
+                        airfoil=wing_foil,
+                    )
+                    for y in (0.0, design.lower_span_m / 2)
+                ],
+            )
+        )
     tail = asb.Wing(
         name="htail",
         symmetric=True,
@@ -102,7 +125,7 @@ def _airplane(design: AircraftDesign, mac_m: float, area_m2: float, x_ref_m: flo
         ],
     )
     return asb.Airplane(
-        wings=[wing, tail],
+        wings=[*wings, tail],
         xyz_ref=[x_ref_m, 0.0, 0.0],
         c_ref=mac_m,
         s_ref=area_m2,
@@ -137,9 +160,27 @@ def _strips(vlm, op, mask: np.ndarray):
     )
 
 
+def _panel_masks(design, vlm, tail_start) -> list[np.ndarray]:
+    """Panel masks of the upper wing, the lower wing (biplane only) and the tail.
+
+    The VLM meshes the wings in `airplane.wings` order, both sides of each segment, so
+    ownership is by index; labelling by height fails at small gaps or large twist."""
+    on_wing = vlm.vortex_centers[:, 0] < tail_start
+    if design.topology != "biplane":
+        return [on_wing, ~on_wing]
+    per_segment = 2 * _SPAN_PANELS * _CHORD_PANELS
+    n_upper = (len(_wing_stations(design)) - 1) * per_segment
+    index = np.arange(len(on_wing))
+    upper = index < n_upper
+    lower = (index >= n_upper) & (index < n_upper + per_segment)
+    if not np.array_equal(upper | lower, on_wing):
+        raise AeroFailure("panel ownership does not match the VLM mesh")
+    return [upper, lower, ~on_wing]
+
+
 def _inviscid(design, airplane, tail_start):
-    """VLM at every alpha: (CL, Cm, induced CD, wing strips, tail strips), each strip
-    as (y, cl, area). Independent of speed and density."""
+    """VLM at every alpha: (CL, Cm, induced CD, strips), strips being the upper wing,
+    the lower wing (biplane only) and the tail, each strip as (y, cl, area). Independent of speed and density."""
     rows = []
     for alpha_deg in _ALPHAS_DEG:
         op = asb.OperatingPoint(velocity=_VLM_SPEED_MPS, alpha=alpha_deg)
@@ -150,12 +191,12 @@ def _inviscid(design, airplane, tail_start):
             chordwise_resolution=_CHORD_PANELS,
         )
         result = vlm.run()
-        on_wing = vlm.vortex_centers[:, 0] < tail_start
+        masks = _panel_masks(design, vlm, tail_start)
         strips = []
-        for mask in (on_wing, ~on_wing):
+        for mask in masks:
             y, lift, area = _strips(vlm, op, mask)
             strips.append((y, lift / area, area))
-        rows.append((result["CL"], result["Cm"], result["CD"], *strips))
+        rows.append((result["CL"], result["Cm"], result["CD"], strips))
     return rows
 
 
@@ -184,6 +225,15 @@ def analyze_speeds(
         design.htail_aspect_ratio * design.htail_area_m2
     )
     rows = _inviscid(design, airplane, tail_start)
+    tip_chord_m = min(design.tip_chord_m, design.lower_chord_m or math.inf)
+    biplane = design.topology == "biplane"
+    foils = [WING_AIRFOIL, *([WING_AIRFOIL] if biplane else []), TAIL_AIRFOIL]
+    chords = [
+        lambda t: np.interp(abs(t), wing_y, wing_chord),
+        *([lambda t: design.lower_chord_m] if biplane else []),
+        lambda t: tail_chord,
+    ]
+    n_wings = len(foils) - 1  # lifting wings; the tail is last
     alphas = np.radians(_ALPHAS_DEG)
     cl, cm, cdi = (np.array([r[k] for r in rows]) for k in range(3))
     cl_slope, cl_zero = np.polyfit(alphas, cl, 1)
@@ -206,39 +256,37 @@ def analyze_speeds(
             return polars[key]
 
         profile = np.zeros(len(rows))
-        for k, (*_, wing, tail) in enumerate(rows):
-            for (y, strip_cl, strip_area), foil in (
-                (wing, WING_AIRFOIL),
-                (tail, TAIL_AIRFOIL),
+        for k, row in enumerate(rows):
+            for (y, strip_cl, strip_area), foil, chord_at in zip(
+                row[3], foils, chords, strict=True
             ):
                 for t, local_cl, local_area in zip(
                     y, strip_cl, strip_area, strict=True
                 ):
-                    chord = (
-                        np.interp(abs(t), wing_y, wing_chord)
-                        if foil == WING_AIRFOIL
-                        else tail_chord
-                    )
-                    _, polar_cl, polar_cd = polar(foil, chord)
+                    _, polar_cl, polar_cd = polar(foil, chord_at(t))
                     profile[k] += (
                         local_area * np.interp(local_cl, polar_cl, polar_cd) / area
                     )
 
         # Section stall: the VLM is linear, so each strip's cl is linear in alpha.
-        y, cl_lo, _ = rows[0][3]
-        cl_hi = rows[-1][3][1]
+        y = np.concatenate([rows[0][3][j][0] for j in range(n_wings)])
+        cl_lo = np.concatenate([rows[0][3][j][1] for j in range(n_wings)])
+        cl_hi = np.concatenate([rows[-1][3][j][1] for j in range(n_wings)])
         slope = (cl_hi - cl_lo) / (alphas[-1] - alphas[0])
         clmax = np.array(
             [
-                polar(WING_AIRFOIL, np.interp(abs(t), wing_y, wing_chord))[1][-1]
-                for t in y
+                polar(foils[j], chords[j](t))[1][-1]
+                for j in range(n_wings)
+                for t in rows[0][3][j][0]
             ]
         )
         reach = alphas[0] + (clmax - cl_lo) / slope  # alpha at which each strip stalls
         stalled = int(np.argmin(np.where(slope > 0, reach, np.inf)))
         alpha_stall = float(reach[stalled])
-        # CLmax of the wing alone: the untrimmed tail would inflate it.
-        wing_cl = np.array([float(w[1] @ w[2]) / area for *_, w, _ in rows])
+        # CLmax of the wings alone: the untrimmed tail would inflate it.
+        wing_cl = np.array(
+            [sum(float(w[1] @ w[2]) for w in row[3][:n_wings]) / area for row in rows]
+        )
         wing_slope, wing_zero = np.polyfit(alphas, wing_cl, 1)
         results.append(
             AeroResult(
@@ -253,7 +301,7 @@ def analyze_speeds(
                 cd=tuple((cdi + profile).tolist()),
                 cm=tuple(cm.tolist()),
                 oswald_efficiency=oswald,
-                min_tip_reynolds=float(rho_kgm3 * speed * design.tip_chord_m / mu),
+                min_tip_reynolds=float(rho_kgm3 * speed * tip_chord_m / mu),
             )
         )
     return results

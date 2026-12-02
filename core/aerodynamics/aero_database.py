@@ -27,6 +27,12 @@ NP_ERR_TOL = 0.06  # of the MAC, L1 against L0 neutral point; ASSUMPTIONS #37
 _ROOT = Path(__file__).parents[2]
 # Variables that set the aerodynamics; the vertical tail, payload and masses do not.
 _AERO_FIELDS = (
+    "topology",
+    "lower_span_m",
+    "lower_chord_m",
+    "gap_m",
+    "stagger_m",
+    "decalage_rad",
     "span_m",
     "root_chord_m",
     "tip_chord_m",
