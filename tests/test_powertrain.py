@@ -110,3 +110,37 @@ def test_static_anchor():
 def test_bad_inputs_raise(kwargs):
     with pytest.raises(ValueError):
         run(**kwargs)
+
+
+# --- quadratic export and the 2026 comparison ---
+import numpy as np
+
+from core.propulsion.powertrain import main, thrust_polynomial
+
+
+def test_polynomial_follows_the_solver():
+    poly = thrust_polynomial(MOTOR, TABLE, SIX_S, **AIR)
+    speeds = np.linspace(0.0, 20.0, 21)
+    fit = poly.c0_N + poly.c1_N_per_mps * speeds + poly.c2_N_per_mps2 * speeds**2
+    exact = np.array([run(v).thrust_N for v in speeds])
+    assert np.max(abs(fit - exact)) < 0.05 * exact[0]
+    assert poly.reference_density_kgm3 == AIR["rho_kgm3"]
+
+
+def test_command_prints_the_comparison(capsys):
+    assert main([]) == 0
+    out = capsys.readouterr().out
+    assert "measured" in out
+    assert (
+        sum(
+            line.split()[0] in {"0", "5", "10", "15", "20"}
+            for line in out.splitlines()
+            if line.split()
+        )
+        >= 5
+    )
+
+
+def test_command_rejects_a_bad_soc(capsys):
+    assert main(["--soc", "2"]) == 1
+    assert "error" in capsys.readouterr().err
