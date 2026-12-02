@@ -1,0 +1,112 @@
+"""Powertrain: torque balance on a battery, verified by residuals and trends, not
+validated (APC data is computed, there is no bench test)."""
+
+import itertools
+import math
+from pathlib import Path
+
+import pytest
+
+from core.catalog import load_catalog
+from core.propulsion.powertrain import (
+    VOC_CELL_EMPTY_V,
+    VOC_CELL_FULL_V,
+    operate,
+)
+from core.propulsion.prop_data import coefficients, load_prop_table
+
+DATA = Path(__file__).parents[1] / "data"
+CATALOG = load_catalog(DATA / "catalog")
+MOTOR = next(m for m in CATALOG.motors if m.id == "tmotor-mn7005-kv230")
+PROP = next(p for p in CATALOG.propellers if p.id == "apc-22x12e")
+SIX_S = next(b for b in CATALOG.batteries if b.id == "generic-6s")
+FOUR_S = next(b for b in CATALOG.batteries if b.id == "generic-4s")
+TABLE = load_prop_table(DATA / "catalog", PROP)
+AIR = {"rho_kgm3": 1.1081}
+
+
+def run(speed_mps=0.0, battery=SIX_S, **kwargs):
+    return operate(MOTOR, TABLE, battery, speed_mps=speed_mps, **{**AIR, **kwargs})
+
+
+def voc(battery, soc=1.0):
+    return battery.cells * (
+        VOC_CELL_EMPTY_V + (VOC_CELL_FULL_V - VOC_CELL_EMPTY_V) * soc
+    )
+
+
+def test_torque_balance_residual_is_zero():
+    for speed in (0.0, 8.0, 15.0):
+        point = run(speed)
+        ke = 1 / MOTOR.kv_radps_per_V
+        motor_torque = ke * (point.current_A - MOTOR.no_load_current_A)
+        n = point.rpm / 60
+        _, cp, _ = coefficients(TABLE, point.rpm, speed / (n * TABLE.diameter_m))
+        prop_torque = cp * AIR["rho_kgm3"] * n**2 * TABLE.diameter_m**5 / (2 * math.pi)
+        assert motor_torque == pytest.approx(prop_torque, rel=1e-6)
+
+
+def test_current_matches_the_circuit():
+    point = run(5.0)
+    ke = 1 / MOTOR.kv_radps_per_V
+    omega = point.rpm * 2 * math.pi / 60
+    expected = (voc(SIX_S) - ke * omega) / (
+        MOTOR.resistance_ohm + SIX_S.internal_resistance_ohm
+    )
+    assert point.current_A == pytest.approx(expected, rel=1e-9)
+    terminals = (
+        voc(SIX_S) - point.current_A * SIX_S.internal_resistance_ohm
+    ) * point.current_A
+    assert point.power_W == pytest.approx(terminals)
+    assert 0 < point.shaft_power_W < point.power_W
+
+
+def test_thrust_falls_with_airspeed():
+    thrust = [run(v).thrust_N for v in (0.0, 5.0, 10.0, 15.0)]
+    assert thrust[0] > 0 and all(a > b for a, b in itertools.pairwise(thrust))
+
+
+def test_thrust_rises_with_pack_voltage():
+    assert run(battery=FOUR_S).thrust_N < run(battery=SIX_S).thrust_N
+    assert run(soc=0.5).thrust_N < run(soc=1.0).thrust_N
+
+
+def test_thrust_scales_with_density():
+    low, high = run(rho_kgm3=0.9).thrust_N, run(rho_kgm3=1.2).thrust_N
+    assert 1.1 < high / low < 1.4  # density ratio 1.33, rpm sags a little
+
+
+def test_weak_pack_gives_zero_not_nan():
+    weak = SIX_S.model_copy(update={"cells": 1, "internal_resistance_ohm": 10.0})
+    point = run(battery=weak)
+    assert (point.thrust_N, point.rpm, point.current_A, point.power_W) == (0, 0, 0, 0)
+
+
+def test_windmilling_is_finite_and_flagged():
+    point = run(60.0)
+    assert math.isfinite(point.thrust_N) and point.extrapolated
+
+
+def test_static_anchor():
+    base, anchored = run(0.0), run(0.0, k_static=1.1)
+    assert run(0.0, k_static=1.0) == base
+    assert anchored.thrust_N / base.thrust_N == pytest.approx(1.1, abs=0.03)
+    assert run(15.0, k_static=1.1).thrust_N == pytest.approx(
+        run(15.0).thrust_N, rel=0.01
+    )
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"rho_kgm3": 0.0},
+        {"rho_kgm3": float("nan")},
+        {"speed_mps": -1.0},
+        {"soc": 1.5},
+        {"soc": -0.1},
+        {"k_static": 0.0},
+    ],
+)
+def test_bad_inputs_raise(kwargs):
+    with pytest.raises(ValueError):
+        run(**kwargs)
