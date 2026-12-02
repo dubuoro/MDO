@@ -254,6 +254,9 @@ def stability_modes(
     alpha = float(np.interp(cl_trim, polar.cl, polar.alpha_rad))
     d = derivatives(design, x_cg_m=x_cg_m, alpha_rad=alpha)
     d["CL"] = cl_trim  # trim lift of the whole aircraft; the VLM CL is untrimmed
+    d["Cma"] += (
+        d["CLa"] * fuselage_np_shift
+    )  # fuselage moves the NP forward (L1 convention)
     cd = float(np.interp(cl_trim, polar.cl, polar.cd))
     longitudinal = _longitudinal_matrix(
         d, cd=cd, k=k, m=mass_kg, c=shape.mac_m, iyy=inertia.iyy_kgm2, u=speed_mps

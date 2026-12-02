@@ -211,3 +211,26 @@ def test_a_tiny_fin_still_returns_every_mode():
     modes = _modes(tiny)
     assert set(modes.lateral) == {"dutch_roll", "roll", "spiral"}
     assert all(math.isfinite(m.zeta) for m in modes.lateral.values())
+
+
+def test_fuselage_shift_softens_pitch_stiffness():
+    shifted = stability_modes(
+        DESIGN,
+        mass_kg=MASS,
+        inertia=INERTIA,
+        speed_mps=13.0,
+        rho_kgm3=AIR["rho_kgm3"],
+        temp_K=AIR["temp_K"],
+        x_cg_m=STABLE_CG,
+        fuselage_np_shift=0.05,
+    )
+    assert (
+        shifted.longitudinal["short_period"].omega_n_radps
+        < _modes().longitudinal["short_period"].omega_n_radps
+    )
+
+
+def test_two_complex_pairs_report_the_slower_pair_as_roll_and_spiral():
+    modes = lateral_modes(_blocks(_block(-1.0, 4.0), _block(-0.1, 0.5)))
+    assert modes["dutch_roll"].omega_n_radps == pytest.approx(math.hypot(1.0, 4.0))
+    assert modes["roll"].eigenvalue == modes["spiral"].eigenvalue

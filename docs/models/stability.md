@@ -23,3 +23,9 @@ Inertia, mass, speed, density and CG are inputs (D009); nothing here estimates i
 ## Command
 
 `.venv/Scripts/python -m core.aerodynamics.stability [--data model.toml] [--mass-kg 8] [--speed-mps 13]` prints the mode table for the reference design.
+
+## Notes from review
+
+- `fuselage_np_shift` is applied to the pitch stiffness: `Cm_alpha += CL_alpha * shift`, the same shift the L1 neutral point uses.
+- A coupled roll-spiral oscillation (two complex lateral pairs) is not a standard case: the faster pair is the Dutch roll and the slower pair is reported as both `roll` and `spiral`.
+- Moments are taken about a reference at `z = 0` (no vertical CG input), so `Cl_beta` and `Cl_r` depend on that choice. The `Ixz` input should be the stability-axis value.
