@@ -90,3 +90,101 @@ def test_fin_gives_directional_stiffness():
 def test_rate_derivatives_damp():
     d = derivatives(DESIGN, x_cg_m=X_NP - 0.05, alpha_rad=ALPHA)
     assert d["Clp"] < 0 and d["Cmq"] < 0 and d["Cnr"] < 0
+
+
+# --- modes of the reference design ---
+from core.aerodynamics.stability import Inertia, stability_modes  # noqa: E402
+from core.geometry.parametric import geometry  # noqa: E402
+
+SHAPE = geometry(DESIGN)
+Q = 0.5 * AIR["rho_kgm3"] * AIR["speed_mps"] ** 2
+MASS = 0.8 * Q * SHAPE.wing_area_m2 / 9.80665  # CL trim 0.8
+RADIUS = 0.3 * DESIGN.span_m
+INERTIA = Inertia(
+    MASS * (0.25 * DESIGN.span_m) ** 2,
+    MASS * RADIUS**2,
+    MASS * (0.4 * DESIGN.span_m) ** 2,
+)
+STABLE_CG = X_NP - 0.1 * SHAPE.mac_m
+
+
+def _modes(
+    design=DESIGN, *, x_cg_m=STABLE_CG, inertia=INERTIA, mass_kg=MASS, speed_mps=13.0
+):
+    return stability_modes(
+        design,
+        mass_kg=mass_kg,
+        inertia=inertia,
+        speed_mps=speed_mps,
+        rho_kgm3=AIR["rho_kgm3"],
+        temp_K=AIR["temp_K"],
+        x_cg_m=x_cg_m,
+    )
+
+
+def test_short_period_matches_the_closed_form_approximation():
+    modes = _modes()
+    d = derivatives(DESIGN, x_cg_m=STABLE_CG, alpha_rad=modes.alpha_trim_rad)
+    u = AIR["speed_mps"]
+    k = Q * SHAPE.wing_area_m2
+    m, c = MASS, SHAPE.mac_m
+    zw = -(d["CLa"] + d["CD"]) * k / (m * u)
+    mw = d["Cma"] * k * c / (INERTIA.iyy_kgm2 * u)
+    mq = d["Cmq"] * k * c**2 / (2 * INERTIA.iyy_kgm2 * u)
+    omega = math.sqrt(zw * mq - mw * u)  # Zq and Mwdot neglected
+    assert modes.longitudinal["short_period"].omega_n_radps == pytest.approx(
+        omega, rel=0.15
+    )
+    assert modes.longitudinal["short_period"].zeta > 0
+
+
+def test_all_modes_are_stable_with_a_forward_cg():
+    modes = _modes()
+    assert modes.cl_trim == pytest.approx(0.8)
+    for mode in (*modes.longitudinal.values(), *modes.lateral.values()):
+        assert math.isfinite(mode.omega_n_radps) and math.isfinite(mode.zeta)
+    assert modes.longitudinal["short_period"].eigenvalue.real < 0
+    assert modes.lateral["dutch_roll"].eigenvalue.real < 0
+    assert modes.lateral["roll"].eigenvalue.real < 0
+
+
+def test_cg_behind_the_neutral_point_is_unstable_in_pitch():
+    modes = _modes(x_cg_m=X_NP + 0.05)
+    assert max(m.eigenvalue.real for m in modes.longitudinal.values()) > 0
+
+
+def test_more_pitch_inertia_lowers_the_short_period_frequency():
+    heavy = Inertia(INERTIA.ixx_kgm2, 2 * INERTIA.iyy_kgm2, INERTIA.izz_kgm2)
+    assert (
+        _modes(inertia=heavy).longitudinal["short_period"].omega_n_radps
+        < _modes().longitudinal["short_period"].omega_n_radps
+    )
+
+
+def test_smaller_fin_lowers_the_dutch_roll_frequency():
+    small = DESIGN.model_copy(update={"vtail_area_m2": DESIGN.vtail_area_m2 / 2})
+    assert (
+        _modes(small).lateral["dutch_roll"].omega_n_radps
+        < _modes().lateral["dutch_roll"].omega_n_radps
+    )
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"speed_mps": 0.0},
+        {"mass_kg": -1.0},
+        {"inertia": Inertia(1.0, 1.0, 1.0, ixz_kgm2=2.0)},
+        {"inertia": Inertia(0.0, 1.0, 1.0)},
+    ],
+)
+def test_bad_inputs_raise_value_error(kwargs):
+    with pytest.raises(ValueError):
+        _modes(**kwargs)
+
+
+def test_trim_beyond_the_polar_raises_aero_failure():
+    from core.aerodynamics.aero_model import AeroFailure
+
+    with pytest.raises(AeroFailure):
+        _modes(mass_kg=10 * MASS)
