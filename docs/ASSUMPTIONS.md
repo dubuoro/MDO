@@ -27,7 +27,7 @@ Every `TODO_CONFIRM` in code or data gets a row here. A row closes when the valu
 | 21 | Wind measurement height and near-ground profile at the field | power law, `z_ref` = 10 m, exponent 1/7 (secondary sources for open, flat terrain) | M3 |
 | 22 | MN7005 KV230 datasheet values and continuous current and power limits | retailer figures; no continuous limits | M3 |
 | 23 | Which APC variant the team owns (E, WE or thin) | E for all five sizes | M3 |
-| 24 | Falcon propeller thrust and power data | none: not usable in propulsion until bench tested | M3 |
+| 24 | Falcon propeller thrust and power data | none: not usable in propulsion until bench tested; the APC model of `core/propulsion` carries the static anchor `K_STATIC` (#47) | M3 |
 | 25 | Propulsion battery packs: capacity, C rating, mass, internal resistance | synthetic 6S and 4S 5000 mAh 30C | M3 |
 | 26 | Servo revision (Savox with or without "+") and unconfirmed ratings (MG995, DS-843MG, QY3225MG) | values as flagged in `data/catalog/servos.toml` | M4 |
 | 27 | Conflicts and gaps in the 2026 aircraft data: empty mass (3.28 vs 3.761 kg; 3.761 used), CD0 (0.052 vs 0.16), horizontal tail area (0.27 vs 0.242 m²), electrical mass (1.278 vs 1.447 kg, no propeller), thrust reference density (1.1081 kg/m³ assumed), telemetry flight mass, loaded mass of about 9 kg (not weighed) | values and flags in `data/history/2026.toml` | M1 |
@@ -47,3 +47,7 @@ Every `TODO_CONFIRM` in code or data gets a row here. A row closes when the valu
 | 41 | Lower-wing airfoil of the biplane (`TODO_CONFIRM`) | the upper wing's airfoil (`WING_AIRFOIL`, Selig 1223), no source | M2 |
 | 42 | Whether the target regulation allows a biplane | unknown, `TODO_CONFIRM`; the model assumes it does | M2 |
 | 43 | Bounds for gap, stagger and decalage (`TODO_CONFIRM`) | none: the L1 model accepts any positive gap and any stagger or decalage that keeps the lower wing ahead of the tail; bounds come with the optimizer (M5) | M5 |
+| 44 | Pack of the powertrain check (`TODO_CONFIRM`) | 6S 3300 mAh (engineer, 2026-12-02); the pack of the 2026 tunnel measurement is unknown, the model matches its curve shape at about 21 V and overshoots by 50 % at a full 25.2 V | M3 |
+| 45 | `Voc(SoC)` of a LiPo cell (`TODO_CONFIRM`) | straight line from 3.5 V at SoC 0 to 4.2 V at SoC 1, no source | M3 |
+| 46 | `R_int` of the 3300 mAh pack (`TODO_CONFIRM`) | the synthetic `generic-6s` value (0.018 ohm at 5000 mAh) scaled by the capacity ratio, 0.0273 ohm; no measured discharge | M3 |
+| 47 | Static thrust anchor `K_STATIC` and its fade-out `STATIC_BLEND_J` (`TODO_CONFIRM`) | `K_STATIC = 1.0` until a bench test, fading out by J = 0.1 | M3 |
