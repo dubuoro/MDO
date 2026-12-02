@@ -25,7 +25,7 @@ SI units, temperature in K, relative humidity 0–1. Functions accept scalars or
 | `g0`, `T0`, `p0`, `L` | 9.80665 m/s², 288.15 K, 101325 Pa, 6.5 K/km | same standard, pp. 3–4 and table 4 |
 | `M_v` | 18.01528 kg/kmol | CIPM-2007, Picard et al., Metrologia 45 (2008) 149 |
 | `e_s` | Buck equation over water | Buck, J. Appl. Meteorol. 20 (1981) 1527, as listed by H. Vömel (CIRES) |
-| `z_ref`, `alpha` | 10 m, 1/7 | **`TODO_CONFIRMAR`** (ASSUMPTIONS #21) |
+| `z_ref`, `alpha` | 10 m, 1/7 | **`TODO_CONFIRM`** (ASSUMPTIONS #21) |
 
 ## Assumptions
 

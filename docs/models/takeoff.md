@@ -20,7 +20,7 @@ A take-off that cannot happen (no acceleration, no climb, over 60 s of roll) has
 | Ground drag | `C_D0 + C_L,g² / (π e AR) · φ`, `φ = (16h/b)² / (1 + (16h/b)²)` |
 | Transition drag | parabolic polar, out of ground effect |
 
-The factors 1.1, 1.15, 1.19, 0.824 and the 1 s rotation come from the 2026 performance report (pp. 17–20, after Gudmundsson); `TODO_CONFIRMAR` (ASSUMPTIONS #29).
+The factors 1.1, 1.15, 1.19, 0.824 and the 1 s rotation come from the 2026 performance report (pp. 17–20, after Gudmundsson); `TODO_CONFIRM` (ASSUMPTIONS #29).
 
 ## Verification, 2026 aircraft, 13.24 kg, 1.1081 kg/m³
 

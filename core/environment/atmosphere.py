@@ -15,7 +15,7 @@ LAPSE_RATE_K_PER_M = 0.0065
 # CIPM-2007 (Picard et al., Metrologia 45, 2008).
 MOLAR_MASS_WATER_KG_KMOL = 18.01528
 
-# TODO_CONFIRMAR (ASSUMPTIONS #21): one-seventh law for open, flat terrain.
+# TODO_CONFIRM (ASSUMPTIONS #21): one-seventh law for open, flat terrain.
 WIND_REF_HEIGHT_M = 10.0
 WIND_SHEAR_EXPONENT = 1 / 7
 

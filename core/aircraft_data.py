@@ -19,7 +19,7 @@ class Block(Model):
 
     nature: Literal["measured", "computed", "estimated", "synthetic"]
     source: Source | None = None
-    todo_confirmar: tuple[Name, ...] = ()
+    todo_confirm: tuple[Name, ...] = ()
 
     @model_validator(mode="after")
     def _traceable(self):

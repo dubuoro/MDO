@@ -13,7 +13,7 @@ max_power_W = 2700
 mass_g = 450
 max_cells = 12
 # Peak ratings are not on the product page.
-todo_confirmar = ["peak_current_A", "peak_power_W", "peak_duration_s"]
+todo_confirm = ["peak_current_A", "peak_power_W", "peak_duration_s"]
 source = { kind = "manufacturer", document = "Scorpion product page, specifications", url = "https://www.scorpionsystem.com/catalog/aeroplane/motors_1/sii-40/SII-4035-250", accessed = 2026-11-26 }
 
 [[motors]]
@@ -30,7 +30,7 @@ peak_duration_s = 180
 mass_g = 188  # including cables
 # The manufacturer's site refuses automated access: confirm against its datasheet.
 # No continuous ratings were found.
-todo_confirmar = [
+todo_confirm = [
     "resistance_ohm",
     "no_load_current_A",
     "peak_current_A",

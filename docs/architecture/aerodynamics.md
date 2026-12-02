@@ -19,7 +19,7 @@ $$ X_{np} \approx X_{ac,w} + \bar c_w\,\eta_t V_H \frac{a_t}{a_w}\left(1-\frac{d
 - NeuralFoil with `Ncrit ≈ 5–7` (covered wing); polar cache by (airfoil, Re, Ncrit, flap).
 - Conservative, calibratable CLmax reduction (`k_clmax`).
 - Drag buildup: fuselage, boom, gear, struts, interference, control gaps, roughness. No commercial-aviation equations.
-- Flaps (only if the regulation allows, `TODO_CONFIRMAR`): chord, span and take-off deflection are variables; deflected polars (e.g. `Airfoil.set_TE_flap`, check API); increments of CLmax, CD, Cm and hinge moment.
+- Flaps (only if the regulation allows, `TODO_CONFIRM`): chord, span and take-off deflection are variables; deflected polars (e.g. `Airfoil.set_TE_flap`, check API); increments of CLmax, CD, Cm and hinge moment.
 - Each airfoil declares `Re_min_valid` with source. Hard constraint `(Re_min_valid - Re_tip) / Re_min_valid ≤ 0` at stall/approach speed; warning if the `cl_max` drop from reference to tip Re exceeds tolerance.
 - Control surface effectiveness reduced for gaps (parameter, 15–25%).
 
@@ -29,5 +29,5 @@ $$ X_{np} \approx X_{ac,w} + \bar c_w\,\eta_t V_H \frac{a_t}{a_w}\left(1-\frac{d
 
 - Static: X_np, SM per load case, `Cm_α < 0`, `Cn_β > 0`, `Cl_β < 0`.
 - Linear modes from database derivatives and `mass_balance_3d` inertia (Ixx, Iyy, Izz, Ixz): short period, phugoid, Dutch roll, roll, spiral.
-- Hard: short period and Dutch roll stable (minimum damping `TODO_CONFIRMAR`). Soft: spiral time-to-double below limit warns.
+- Hard: short period and Dutch roll stable (minimum damping `TODO_CONFIRM`). Soft: spiral time-to-double below limit warns.
 - Hinge moment vs. servo torque.

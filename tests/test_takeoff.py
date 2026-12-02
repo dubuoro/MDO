@@ -155,7 +155,7 @@ def test_thrust_curve_without_reference_density_is_refused():
     thrust = TEAM.thrust.model_copy(
         update={
             "reference_density_kgm3": None,
-            "todo_confirmar": ("reference_density_kgm3",),
+            "todo_confirm": ("reference_density_kgm3",),
         }
     )
     with pytest.raises(ValueError, match="reference density"):

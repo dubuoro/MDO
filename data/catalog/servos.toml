@@ -22,7 +22,7 @@ ratings = [
     { voltage_V = 4.8, stall_torque_kgf_cm = 9.4, speed_s_per_60deg = 0.19 },
     { voltage_V = 6.0, stall_torque_kgf_cm = 11.0, speed_s_per_60deg = 0.15 },
 ]
-todo_confirmar = ["ratings"]
+todo_confirm = ["ratings"]
 source = { kind = "manufacturer", document = "Tower Pro MG995 product page", url = "https://www.towerpro.com.tw/product/mg995/", accessed = 2026-11-26 }
 
 [[servos]]
@@ -56,7 +56,7 @@ ratings = [
     { voltage_V = 4.8, stall_torque_kgf_cm = 7.2, speed_s_per_60deg = 0.23 },
     { voltage_V = 6.0, stall_torque_kgf_cm = 10.5, speed_s_per_60deg = 0.19 },
 ]
-todo_confirmar = ["model"]
+todo_confirm = ["model"]
 source = { kind = "distributor", document = "CML Distribution data sheet, SAV SC0252MG+", url = "https://www.cmldistribution.co.uk/product/SAV-SC0252MG+/files/SAV-SC0252MGP%20Data%20Sheet.pdf", accessed = 2026-11-26 }
 
 [[servos]]
@@ -68,7 +68,7 @@ ratings = [
     { voltage_V = 4.8, stall_torque_kgf_cm = 3.1, speed_s_per_60deg = 0.16 },
     { voltage_V = 6.0, stall_torque_kgf_cm = 3.9, speed_s_per_60deg = 0.13 },
 ]
-todo_confirmar = ["model"]
+todo_confirm = ["model"]
 source = { kind = "distributor", document = "CML Distribution data sheet, SAV SH0255MG+", url = "https://www.cmldistribution.co.uk/product/SAV-SH0255MG+/files/SAV-SH0255MP%20Data%20Sheet.pdf", accessed = 2026-11-26 }
 
 [[servos]]
@@ -79,7 +79,7 @@ mass_g = 8.5  # other listings give 11.5 g with the lead
 # The listing gives ranges "at 6 V" (4.0-4.8 kg, 0.12-0.10 s): the lower performance
 # is kept until a datasheet resolves them.
 ratings = [{ voltage_V = 6.0, stall_torque_kgf_cm = 4.0, speed_s_per_60deg = 0.12 }]
-todo_confirmar = ["ratings", "mass_kg"]
+todo_confirm = ["ratings", "mass_kg"]
 source = { kind = "retailer", document = "RC Life listing, DS-843MG", url = "https://rclife.co.uk/product/corona-ds-843mg-servo-8-5g/", accessed = 2026-11-26 }
 
 [[servos]]
@@ -103,5 +103,5 @@ ratings = [
     { voltage_V = 6.0, stall_torque_kgf_cm = 22.0, speed_s_per_60deg = 0.20 },
     { voltage_V = 7.4, stall_torque_kgf_cm = 25.0, speed_s_per_60deg = 0.18 },
 ]
-todo_confirmar = ["ratings"]
+todo_confirm = ["ratings"]
 source = { kind = "retailer", document = "RCBuying listing, GXservo QY3225MG", url = "https://rcbuying.com/?p=49784", accessed = 2026-11-26 }

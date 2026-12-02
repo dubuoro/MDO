@@ -1,6 +1,6 @@
 # Assumptions and open items
 
-Every `TODO_CONFIRMAR` in code or data gets a row here. A row closes when the value has a cited source.
+Every `TODO_CONFIRM` in code or data gets a row here. A row closes when the value has a cited source.
 
 | # | Open item | Provisional value | Needed by |
 |---|---|---|---|

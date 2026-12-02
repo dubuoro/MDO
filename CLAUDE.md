@@ -23,7 +23,7 @@ Use the project `.venv` (setup in `README.md`): `.venv/Scripts/python -m pytest`
 
 ## Hard rules
 
-1. **No invented data.** Regulation values, scoring formulas, catalog data and empirical coefficients come from a cited source. When one is missing, add an explicit `TODO_CONFIRMAR` field with a clearly marked provisional value and log it in `docs/ASSUMPTIONS.md`.
+1. **No invented data.** Regulation values, scoring formulas, catalog data and empirical coefficients come from a cited source. When one is missing, add an explicit `TODO_CONFIRM` field with a clearly marked provisional value and log it in `docs/ASSUMPTIONS.md`.
 2. **Spec gap or contradiction:** log it in `docs/DECISIONS.md` (context, options, provisional choice, impact) and tell the engineer. A new or changed architectural decision also gets an ADR in `docs/adrs/`.
 3. **A physics module is done** when its acceptance tests (`docs/architecture/validation.md`) pass and `docs/models/<module>.md` summarizes equations, assumptions and limits for human review.
 4. **"Verified"** means the code does what was intended; **"validated"** means a numerical comparison against a reference (AVL/XFLR5, manufacturer data, previous team aircraft, test). `data/reference_dummy/` is smoke/regression data, never validation.

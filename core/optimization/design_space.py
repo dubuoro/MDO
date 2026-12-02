@@ -13,7 +13,7 @@ from core.schemas import AircraftDesign, EvalResult
 
 Mode = Literal["A", "B"]
 LIFTING_SURFACES = 2  # wing and horizontal tail of the conventional monoplane
-# Search ranges of the conventional monoplane: TODO_CONFIRMAR (ASSUMPTIONS #31).
+# Search ranges of the conventional monoplane: TODO_CONFIRM (ASSUMPTIONS #31).
 # The span ceiling comes from the regulation.
 _SPAN_MIN_M = 1.0
 _BOUNDS = (
@@ -24,7 +24,7 @@ _BOUNDS = (
     ("vtail_area_m2", 0.02, 0.40),
     ("tail_arm_m", 0.8, 2.0),
 )
-# Quantization step of each gene: TODO_CONFIRMAR (ASSUMPTIONS #32).
+# Quantization step of each gene: TODO_CONFIRM (ASSUMPTIONS #32).
 _STEPS = {
     "span_m": 0.005,
     "root_chord_m": 0.0025,

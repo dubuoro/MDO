@@ -1,6 +1,6 @@
 # The team's 2026 aircraft, transcribed from its design reports and workbooks.
 # Page numbers are PDF pages. The source files are not in the repository.
-# The reports disagree in places: see todo_confirmar and docs/ASSUMPTIONS.md #27.
+# The reports disagree in places: see todo_confirm and docs/ASSUMPTIONS.md #27.
 
 [design]
 topology = "mono_high"
@@ -28,7 +28,7 @@ c2_N_per_mps2 = -0.0271
 # Reference density not reported: the density of the report's take-off calculation (p. 14)
 # is assumed, which is how that calculation uses these coefficients.
 reference_density_kgm3 = 1.1081
-todo_confirmar = ["reference_density_kgm3"]
+todo_confirm = ["reference_density_kgm3"]
 source = { kind = "team", document = "2026 prototype data workbook, performance sheet; performance report p. 11", accessed = 2026-11-26 }
 
 [friction]
@@ -53,7 +53,7 @@ source = { kind = "team", document = "2026 prototype data workbook, aerodynamics
 [drag]
 nature = "computed"
 cd0 = 0.052497
-todo_confirmar = ["cd0"]
+todo_confirm = ["cd0"]
 source = { kind = "team", document = "2026 prototype data workbook, aerodynamics sheet", accessed = 2026-11-26 }
 
 # Tail efficiency: design requirement. Fuselage shift: Cm_alpha 0.0012 per rad over
@@ -62,7 +62,7 @@ source = { kind = "team", document = "2026 prototype data workbook, aerodynamics
 nature = "estimated"
 tail_efficiency = 0.9
 fuselage_np_shift = 0.0003
-todo_confirmar = ["fuselage_np_shift"]
+todo_confirm = ["fuselage_np_shift"]
 source = { kind = "team", document = "2026 stability report, pp. 12 and 18", accessed = 2026-11-26 }
 
 # Gear: legs 0.127 kg, main wheels 0.100 kg, nose wheel 0.040 kg.
@@ -79,7 +79,7 @@ source = { kind = "team", document = "2026 conceptual design report, table 4.7, 
 # 1.447 kg of electrical devices against the 1.278 kg listed here.
 [equipment]
 nature = "estimated"
-todo_confirmar = ["items"]
+todo_confirm = ["items"]
 source = { kind = "team", document = "2026 electrical report, table 10.1, p. 46; quantities from table 4.6, p. 18", accessed = 2026-11-26 }
 items = [
     { name = "motor", count = 1, mass_kg = 0.190 },
@@ -107,7 +107,7 @@ items = [
 nature = "estimated"
 empty_mass_kg = 3.761
 mtow_kg = 13.24
-todo_confirmar = ["empty_mass_kg", "mtow_kg"]
+todo_confirm = ["empty_mass_kg", "mtow_kg"]
 source = { kind = "team", document = "2026 conceptual design report, p. 44; performance report, p. 41", accessed = 2026-11-26 }
 
 # The mass, wind and temperature of this flight are not reported.
@@ -117,12 +117,12 @@ takeoff_distance_m = 56.72
 takeoff_roll_time_s = 4.70
 takeoff_mean_accel_mps2 = 2.10
 landing_distance_m = 66.0
-todo_confirmar = ["mass_kg"]
+todo_confirm = ["mass_kg"]
 source = { kind = "team", document = "2026 performance report, tables 5.2 and 9.2, pp. 24 and 37", accessed = 2026-11-26 }
 
 # Recalled after the competition, not weighed; which flights it refers to is open.
 [loaded_mass]
 nature = "estimated"
 mass_kg = 9.0
-todo_confirmar = ["mass_kg"]
+todo_confirm = ["mass_kg"]
 source = { kind = "team", document = "Engineer's estimate", accessed = 2026-11-26 }
