@@ -234,3 +234,60 @@ def test_two_complex_pairs_report_the_slower_pair_as_roll_and_spiral():
     modes = lateral_modes(_blocks(_block(-1.0, 4.0), _block(-0.1, 0.5)))
     assert modes["dutch_roll"].omega_n_radps == pytest.approx(math.hypot(1.0, 4.0))
     assert modes["roll"].eigenvalue == modes["spiral"].eigenvalue
+
+
+# --- deferred review items ---
+from core.aerodynamics.stability import (
+    _lateral_matrix,
+    _longitudinal_matrix,
+)
+
+
+def test_neutral_real_root_has_zero_damping():
+    modes = lateral_modes(_blocks(_block(-1.0, 4.0), np.diag([-8.0, 0.0])))
+    assert modes["spiral"].zeta == 0.0
+
+
+def test_longitudinal_pair_plus_two_reals_reports_the_least_stable_real_root():
+    # fast pair, one unstable and one stable real root: the unstable one must show
+    modes = longitudinal_modes(_blocks(_block(-2.0, 5.0), np.diag([3.0, -0.1])))
+    assert modes["short_period"].eigenvalue.imag > 0
+    assert modes["phugoid"].eigenvalue.real == pytest.approx(3.0)
+
+
+@pytest.mark.parametrize("field", ["mass_kg", "speed_mps", "rho_kgm3", "x_cg_m"])
+def test_nan_input_is_a_value_error(field):
+    with pytest.raises(ValueError, match="finite"):
+        stability_modes(
+            DESIGN,
+            **{
+                "mass_kg": MASS,
+                "inertia": INERTIA,
+                "speed_mps": 13.0,
+                "rho_kgm3": 1.16,
+                "temp_K": 300.0,
+                "x_cg_m": STABLE_CG,
+                field: float("nan"),
+            },
+        )
+
+
+def test_phugoid_follows_lanchester_when_pitch_is_stiff():
+    # Stiff pitch with a short Mq/Mw arm and no drag: omega_ph -> sqrt(2) g / U
+    d = {"CL": 0.8, "CDa": 0.0, "CLa": 5.0, "CLq": 0.0, "Cma": -5.0, "Cmq": -2.0}
+    u = 13.0
+    matrix = _longitudinal_matrix(d, cd=0.0, k=90.0, m=8.0, c=0.4, iyy=0.05, u=u)
+    phugoid = longitudinal_modes(matrix)["phugoid"]
+    assert phugoid.omega_n_radps == pytest.approx(math.sqrt(2) * 9.80665 / u, rel=0.1)
+
+
+def test_product_of_inertia_couples_roll_and_yaw_accelerations():
+    d = dict.fromkeys(("CYb", "CYp", "CYr", "Clb", "Clr", "Cnb", "Cnp", "Cnr"), 0.0)
+    d["Clp"] = -0.4
+    k, b, u = 90.0, 3.0, 13.0
+    inertia = Inertia(2.0, 3.0, 4.0, ixz_kgm2=0.5)
+    matrix = _lateral_matrix(d, k=k, m=8.0, b=b, inertia=inertia, u=u)
+    lp = -0.4 * k * b**2 / (2 * u)
+    det = 2.0 * 4.0 - 0.5**2
+    assert matrix[1, 1] == pytest.approx(lp * 4.0 / det)  # roll acceleration per p
+    assert matrix[2, 1] == pytest.approx(lp * 0.5 / det)  # yaw acceleration per p

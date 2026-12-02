@@ -55,7 +55,7 @@ class Mode:
 def _mode(name: str, root: complex) -> Mode:
     omega = abs(root)
     if root.imag == 0:
-        zeta = 1.0 if root.real < 0 else -1.0
+        zeta = float(np.sign(-root.real))  # 1 stable, 0 neutral, -1
     else:
         zeta = -root.real / omega
     double = math.log(2) / root.real if root.real > 0 else math.inf
@@ -71,7 +71,7 @@ def _roots(matrix: np.ndarray) -> np.ndarray:
 
 def _pairs(roots: np.ndarray) -> tuple[list[complex], list[complex]]:
     """One root per complex pair (positive imaginary part), and the real roots."""
-    complex_roots = [r for r in roots if abs(r.imag) > 1e-9 and r.imag > 0]
+    complex_roots = [r for r in roots if r.imag > 1e-9]
     real_roots = [r.real + 0j for r in roots if abs(r.imag) <= 1e-9]
     return complex_roots, real_roots
 
@@ -80,15 +80,13 @@ def longitudinal_modes(matrix: np.ndarray) -> dict[str, Mode]:
     complex_roots, real_roots = _pairs(_roots(matrix))
     if len(complex_roots) == 2:
         short, phugoid = sorted(complex_roots, key=abs, reverse=True)
-    else:  # overdamped: two real roots per mode, report the one nearer zero
+    elif len(complex_roots) == 1:  # one pair and two real roots
+        pair = complex_roots[0]
+        other = max(real_roots, key=lambda r: r.real)  # never hide an unstable root
+        short, phugoid = (pair, other) if abs(pair) > abs(other) else (other, pair)
+    else:  # overdamped: report the root nearer zero of each pair of real roots
         real_roots.sort(key=abs, reverse=True)
         short, phugoid = real_roots[1], real_roots[-1]
-        if len(complex_roots) == 1:  # one complex pair and two real roots
-            short, phugoid = (
-                (complex_roots[0], real_roots[-1])
-                if abs(complex_roots[0]) > abs(real_roots[-1])
-                else (real_roots[0], complex_roots[0])
-            )
     return {
         "short_period": _mode("short_period", short),
         "phugoid": _mode("phugoid", phugoid),
@@ -232,7 +230,13 @@ def stability_modes(
     x_cg_m: float,
     fuselage_np_shift: float = 0.0,
 ) -> Modes:
-    """Linear modes in level flight at `speed_mps`, trimmed at CL = W / (q S)."""
+    """Linear modes in level flight at `speed_mps`, trimmed at CL = W / (q S).
+
+    `inertia.ixz_kgm2` is the product of inertia in stability axes.
+    """
+    values = (mass_kg, speed_mps, rho_kgm3, temp_K, x_cg_m, fuselage_np_shift)
+    if not all(map(math.isfinite, (*values, *vars(inertia).values()))):
+        raise ValueError("inputs must be finite")
     if min(mass_kg, speed_mps, rho_kgm3, temp_K) <= 0:
         raise ValueError("mass, speed, density and temperature must be positive")
     if min(inertia.ixx_kgm2, inertia.iyy_kgm2, inertia.izz_kgm2) <= 0 or (
