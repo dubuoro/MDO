@@ -7,9 +7,15 @@ with cuts between stages only.
 import hashlib
 import math
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
+from core.aerodynamics.aero_database import (
+    NP_ERR_TOL,
+    AeroCache,
+    neutral_point_error,
+)
+from core.aerodynamics.aero_model import AeroFailure
 from core.aerodynamics.np_estimate import cg_for_static_margin_m, neutral_point
 from core.aircraft_data import AircraftData
 from core.environment.atmosphere import (
@@ -57,6 +63,8 @@ class Setup:
     # Quantile of the take-off distance under uncertainty (D033): when set, it
     # sizes the mass and is checked against the regulation limit, with no margin.
     takeoff_quantile: float | None = None
+    # Level A cache of the L1 aerodynamic bases; not an option of the result.
+    aero_cache: AeroCache = field(default_factory=AeroCache, compare=False)
 
 
 def _digest(*parts: bytes) -> str:
@@ -130,7 +138,7 @@ def conditions_of(scenarios: Iterable[Scenario], setup: Setup) -> list[tuple]:
     ]
 
 
-def takeoffs(design, mtow_kg, conditions, setup):
+def takeoffs(design, mtow_kg, conditions, setup, clmax=None):
     return [
         simulate_takeoff(
             design,
@@ -140,6 +148,7 @@ def takeoffs(design, mtow_kg, conditions, setup):
             headwind_mps=headwind,
             thrust_factor=setup.thrust_factor,
             obstacle_height_m=setup.regulation.limits.obstacle_height_m,
+            clmax=clmax,
         )
         for _, density, headwind in conditions
     ]
@@ -159,7 +168,14 @@ def _largest_mass_kg(distance_at, low_kg: float, high_kg: float, limit_m: float)
 
 
 def largest_takeoff_mass_kg(
-    design, lightest_kg, conditions, setup, *, distance_of=None, limit_m=None
+    design,
+    lightest_kg,
+    conditions,
+    setup,
+    *,
+    distance_of=None,
+    limit_m=None,
+    clmax=None,
 ) -> float:
     """Largest mass that fits the runway in every condition, up to the mass limit;
     lightest_kg if even that does not fit or already exceeds the limit.
@@ -171,7 +187,7 @@ def largest_takeoff_mass_kg(
         distance_of
         or (
             lambda mass: max(
-                t.distance_m for t in takeoffs(design, mass, conditions, setup)
+                t.distance_m for t in takeoffs(design, mass, conditions, setup, clmax)
             )
         ),
         lightest_kg,
@@ -180,16 +196,19 @@ def largest_takeoff_mass_kg(
     )
 
 
-def _stage_1(design, shape, scenarios, setup):
+def _stage_1(design, shape, scenarios, setup, base=None):
     """Returns (raw constraint values, resolved design, per-scenario results)."""
     model, limits = setup.mass_model, setup.regulation.limits
     # Empty mass is linear in take-off mass; a slope of 1 or more never closes.
     slope = model.empty_mass_kg(design, 1.0) - model.empty_mass_kg(design, 0.0)
-    raw = {"mass_convergence": (slope, 1.0)}
+    raw = {"mass_convergence": (slope, 1.0), "aero_solver": (0.0, 0.5)}
     if slope >= 1:
         return raw, None, []
+    if base is False:  # the L1 solver failed on this geometry
+        return raw | {"aero_solver": (1.0, 0.5)}, None, []
 
     conditions = conditions_of(scenarios.scenarios, setup)
+    clmax = base.cl_max if base else None  # None: CLmax of the aircraft data (L0)
     options = {}
     if setup.takeoff_quantile is not None:
         # Local import: monte_carlo imports this module.
@@ -197,7 +216,9 @@ def _stage_1(design, shape, scenarios, setup):
 
         options = {
             "distance_of": lambda mass: quantile_m(
-                distances_m(design, mass, conditions, setup, loop_samples()),
+                distances_m(
+                    design, mass, conditions, setup, loop_samples(), clmax=clmax
+                ),
                 setup.takeoff_quantile,
             ),
             "limit_m": limits.takeoff_distance_max_m,
@@ -205,7 +226,7 @@ def _stage_1(design, shape, scenarios, setup):
     if design.payload_kg is None:  # mode B: solved on the take-off mass (D006)
         unloaded_kg = model.empty_mass_for_payload_kg(design, 0.0)
         mtow_kg = largest_takeoff_mass_kg(
-            design, unloaded_kg, conditions, setup, **options
+            design, unloaded_kg, conditions, setup, clmax=clmax, **options
         )
         empty_kg = model.empty_mass_kg(design, mtow_kg)
         payload_kg = max(mtow_kg - empty_kg, 0.0)
@@ -214,7 +235,7 @@ def _stage_1(design, shape, scenarios, setup):
         empty_kg = model.empty_mass_for_payload_kg(design, payload_kg)
         mtow_kg = empty_kg + payload_kg
 
-    runs = takeoffs(design, mtow_kg, conditions, setup)
+    runs = takeoffs(design, mtow_kg, conditions, setup, clmax)
     if options:
         critical_m, runway = options["distance_of"](mtow_kg), options["limit_m"]
     else:
@@ -229,13 +250,18 @@ def _stage_1(design, shape, scenarios, setup):
     }
 
     # M1: the centre of gravity is imposed at the target static margin (D027).
-    x_np_m = neutral_point(design, setup.data.stability).x_m
+    x_np_m = (
+        base.x_np_m(shape.mac_m, setup.data.stability.fuselage_np_shift)
+        if base
+        else neutral_point(design, setup.data.stability).x_m
+    )
     x_cg_m = cg_for_static_margin_m(x_np_m, setup.target_static_margin, shape.mac_m)
     resolved = ResolvedDesign(
         payload_kg=payload_kg,
         mtow_kg=mtow_kg,
         empty_mass_kg=empty_kg,
         cref_m=shape.mac_m,
+        clmax=clmax,
         mass_properties=(MassProperties(load_case="full", cg_m=(x_cg_m, 0.0, 0.0)),),
     )
     per_scenario = []
@@ -257,6 +283,23 @@ def _stage_1(design, shape, scenarios, setup):
     return raw, resolved, per_scenario
 
 
+def _aero_base(design, setup):
+    """The aero base, or False when the solver fails on this geometry."""
+    try:
+        return setup.aero_cache.base(design)
+    except AeroFailure:
+        return False
+
+
+def _np_warning(design, base, setup) -> list[str]:
+    shift = setup.data.stability.fuselage_np_shift
+    x_l0_m = neutral_point(design, setup.data.stability).x_m
+    error = neutral_point_error(design, base, x_l0_m, shift)
+    if abs(error) > NP_ERR_TOL:
+        return [f"L1 and L0 neutral points differ by {error:+.3f} MAC: recalibrate L0"]
+    return []
+
+
 def evaluate(
     design: AircraftDesign,
     scenarios: ScenarioSet,
@@ -264,15 +307,21 @@ def evaluate(
     *,
     setup: Setup,
 ) -> EvalResult:
-    if fidelity != "L0":
-        raise NotImplementedError(f"fidelity {fidelity} arrives with M2 (L1) or later")
+    if fidelity not in ("L0", "L1"):
+        raise NotImplementedError(f"fidelity {fidelity} arrives after M2")
     shape = geometry(design)
     raw = _stage_0(design, shape, setup)
     results = constraint_results(raw)
     stage_0_failed = any(item.violation > 0 for item in results if item.name in raw)
     resolved, per_scenario = None, []
+    warnings = _warnings(setup)
     if not stage_0_failed:
-        stage_raw, resolved, per_scenario = _stage_1(design, shape, scenarios, setup)
+        base = _aero_base(design, setup) if fidelity == "L1" else None
+        stage_raw, resolved, per_scenario = _stage_1(
+            design, shape, scenarios, setup, base
+        )
+        if base and resolved:
+            warnings += _np_warning(design, base, setup)
         results = constraint_results(raw | stage_raw)
     cut_stage = None
     if stage_0_failed:
@@ -284,7 +333,7 @@ def evaluate(
         versions=setup.versions,
         constraints=results,
         cut_stage=cut_stage,
-        warnings=_warnings(setup),
+        warnings=warnings,
         resolved=resolved,
         per_scenario=per_scenario,
     )

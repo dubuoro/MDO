@@ -8,6 +8,7 @@ from pathlib import Path
 
 import plotly.express as px
 
+from core.aerodynamics.aero_database import AeroCache
 from core.aircraft_data import load_aircraft_data
 from core.catalog import load_catalog, load_reference
 from core.evaluate import make_setup
@@ -26,9 +27,15 @@ DATA = ROOT / "data"
 def _arguments(argv):
     parser = argparse.ArgumentParser(prog="main.py")
     commands = parser.add_subparsers(dest="command", required=True)
-    command = commands.add_parser("optimize", help="NSGA-II Pareto front at L0")
+    command = commands.add_parser("optimize", help="NSGA-II Pareto front at L0 or L1")
     command.add_argument("--topology", choices=["mono_high"], required=True)
     command.add_argument("--mode", choices=["A", "B"], default="B")
+    command.add_argument(
+        "--fidelity",
+        choices=["L0", "L1"],
+        default="L0",
+        help="L1 takes CLmax and the neutral point from the VLM (about 1 s per new geometry)",
+    )
     command.add_argument("--seed", type=int, default=1)
     command.add_argument("--pop", type=int, default=100)
     command.add_argument("--generations", type=int, default=100)
@@ -88,7 +95,7 @@ def _write(out: Path, rows: list[dict], ballast: list[dict], run: dict) -> None:
     _write_csv(out / "pareto.csv", rows)
     _write_csv(out / "ballast.csv", ballast)
     title = (
-        f"L0 Pareto front: {run['topology']}, mode {run['mode']}<br>"
+        f"{run['fidelity']} Pareto front: {run['topology']}, mode {run['mode']}<br>"
         f"<sup>regulation {run['regulation_status']}; "
         f"{'; '.join(run['warnings'])}</sup>"
     )
@@ -115,7 +122,10 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit(f"{args.data} describes a {data.design.topology} aircraft")
     scenarios = load_reference(args.scenarios, load_catalog(DATA / "catalog")).scenarios
     setup = make_setup(
-        data, regulation, takeoff_quantile=QUANTILE if args.robust else None
+        data,
+        regulation,
+        takeoff_quantile=QUANTILE if args.robust else None,
+        aero_cache=AeroCache(DATA / "cache" / "aero.sqlite"),
     )
     with EvaluationCache(args.cache) as cache:
         front = optimize(
@@ -126,6 +136,7 @@ def main(argv: list[str] | None = None) -> int:
             pop_size=args.pop,
             generations=args.generations,
             cache=cache,
+            fidelity=args.fidelity,
         )
     print(f"cache: {cache.hits} hits, {cache.misses} evaluations")
     if not front:
@@ -134,7 +145,7 @@ def main(argv: list[str] | None = None) -> int:
     run = {
         "topology": args.topology,
         "mode": args.mode,
-        "fidelity": "L0",
+        "fidelity": args.fidelity,
         "seed": args.seed,
         "pop_size": args.pop,
         "generations": args.generations,
@@ -157,7 +168,11 @@ def main(argv: list[str] | None = None) -> int:
         }
         for row, point in zip(rows, front, strict=True):
             row |= compare(
-                point.design, point.result.resolved.mtow_kg, scenarios.scenarios, setup
+                point.design,
+                point.result.resolved.mtow_kg,
+                scenarios.scenarios,
+                setup,
+                point.result.resolved.clmax,
             )
     ballast = [
         {"design": index} | row

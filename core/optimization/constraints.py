@@ -25,6 +25,7 @@ CONSTRAINTS = (
     Constraint("vtail_volume", "0", "lower"),
     Constraint("htail_volume", "0", "lower"),
     Constraint("mass_convergence", "1", "upper"),
+    Constraint("aero_solver", "1", "upper"),  # 0 solved, 1 failed (L1)
     Constraint("mtow", "1", "upper"),
     Constraint("payload", "1", "lower"),
     Constraint("takeoff", "1", "upper"),

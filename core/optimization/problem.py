@@ -12,7 +12,7 @@ from core.optimization.cache import EvaluationCache
 from core.optimization.constraints import CONSTRAINTS, violations
 from core.optimization.design_space import Mode, design_from, objectives, variables
 from core.optimization.repair import Quantization
-from core.schemas import AircraftDesign, EvalResult, ScenarioSet
+from core.schemas import AircraftDesign, EvalResult, FidelityLevel, ScenarioSet
 
 
 @dataclass(frozen=True)
@@ -29,6 +29,7 @@ class _Problem(ElementwiseProblem):
         scenarios: ScenarioSet,
         mode: Mode,
         cache: EvaluationCache | None,
+        fidelity: FidelityLevel = "L0",
     ):
         _, low, high = zip(*variables(setup, mode), strict=True)
         super().__init__(
@@ -39,11 +40,12 @@ class _Problem(ElementwiseProblem):
             xu=np.array(high),
         )
         self.setup, self.scenarios, self.mode = setup, scenarios, mode
+        self.fidelity = fidelity
         self.run = cache.evaluate if cache else evaluate
 
     def point(self, x: np.ndarray) -> Point:
         design = design_from(x, self.setup, self.mode)
-        result = self.run(design, self.scenarios, "L0", setup=self.setup)
+        result = self.run(design, self.scenarios, self.fidelity, setup=self.setup)
         return Point(design, result, objectives(design, result, self.setup))
 
     def _evaluate(self, x, out, *args, **kwargs):
@@ -61,9 +63,10 @@ def optimize(
     pop_size: int,
     generations: int,
     cache: EvaluationCache | None = None,
+    fidelity: FidelityLevel = "L0",
 ) -> list[Point]:
     """The feasible Pareto front, sorted by objectives; empty if nothing is feasible."""
-    problem = _Problem(setup, scenarios, mode, cache)
+    problem = _Problem(setup, scenarios, mode, cache, fidelity)
     algorithm = NSGA2(pop_size=pop_size, repair=Quantization(setup, mode))
     found = minimize(problem, algorithm, ("n_gen", generations), seed=seed)
     if found.X is None:

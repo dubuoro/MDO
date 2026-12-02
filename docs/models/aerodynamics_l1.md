@@ -17,10 +17,18 @@ Status: **verified** against Helmbold's slope and the L0 neutral point (`tests/t
 
 CL_alpha 4.19 per rad (Helmbold 4.04), zero-lift angle -9.8°, CLmax 2.08 (the synthetic L0 value is 2.0), neutral point 0.0097 MAC behind the L0 estimate. About 0.7 s per call.
 
+## Aero database (`aero_database.py`) and L1 evaluation
+
+`AeroCache.base(design)` returns the aero base of a geometry: `analyze_speeds` at 8, 12 and 16 m/s in reference air (the VLM runs once, only the polars repeat, about 0.9 s). Queries map speed, density and temperature to the equivalent reference speed. The key holds the aerodynamic variables (not the vertical tail, payload or masses), airfoils, `n_crit`, the grid, and the hash of `core/aerodynamics`, `core/geometry` and the lockfile. In memory, plus SQLite when given a path (`data/cache/aero.sqlite` from the CLI).
+
+`evaluate(..., "L1")` replaces two L0 results (D036): the take-off CLmax (wing alone, at 12 m/s) and the neutral point that places the CG. Drag, thrust and mass stay L0. It warns when the L1 and L0 neutral points differ by more than `np_err_tol`. A non-physical VLM result (lift slope outside 0 to 4 pi) fails the hard constraint `aero_solver`. `python main.py optimize --fidelity L1` runs it.
+
 ## Limits
 
+- A section shorter than 10 % of the semi-span (rectangular fraction near 0 or 1) is merged by moving the break, which changes the planform area by a few percent; otherwise the VLM panels are ill-conditioned.
+- CLmax is the wing alone: the tail is untrimmed, and its lift would inflate it.
 - Monoplane with a conventional tail only; the topology check is the design schema's.
 - One speed per call: the polar does not rescale with Reynolds number.
 - NeuralFoil `analysis_confidence` is not checked.
 - The VLM drag gave an Oswald efficiency near 1: induced drag only, panels are coarse.
-- `evaluate` does not call it yet (L1 raises); no cache (level A), flaps, dynamic stability or tip Reynolds constraint.
+- No flaps, dynamic stability or tip Reynolds constraint; no parallel workers for the cache yet.

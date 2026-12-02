@@ -21,16 +21,22 @@ TAIL_AIRFOIL = "naca0012"
 N_CRIT = 7  # covered wing, spec range 5-7
 MODEL_SIZE = "medium"
 _SWEEP_DEG = np.arange(-8.0, 26.1, 1.0)  # section polar sweep
+_MIN_SECTION = 0.1
 _SPAN_PANELS, _CHORD_PANELS = 6, 8  # per wing section, same for the tail
-_ALPHAS_DEG = (-2.0, 0.0, 2.0, 4.0, 6.0, 8.0, 10.0, 12.0)
+_ALPHAS_DEG = (-2.0, 2.0, 6.0, 10.0, 14.0)
+_VLM_SPEED_MPS = 13.0  # inviscid: the lift distribution does not depend on it
 _SUTHERLAND = (1.716e-5, 273.15, 110.4)
+
+
+class AeroFailure(Exception):
+    """The VLM returned a non-physical result (ill-conditioned geometry)."""
 
 
 @dataclass(frozen=True)
 class AeroResult:
     cl_alpha_per_rad: float
     alpha_zero_lift_rad: float
-    cl_max: float  # first wing section to reach its 2D clmax (section stall)
+    cl_max: float  # wing alone, at the first section to reach its 2D clmax
     alpha_stall_rad: float
     stall_y_m: float  # spanwise station of that section
     x_np_m: float  # neutral point, fuselage shift applied
@@ -50,13 +56,22 @@ def _viscosity_Pas(temp_K: float) -> float:
 
 
 def _wing_stations(design: AircraftDesign) -> list[tuple[float, float]]:
-    """(y, chord) of the wing sections: root, end of the rectangular part, tip."""
+    """(y, chord) of the wing sections: root, end of the rectangular part, tip.
+
+    A section shorter than _MIN_SECTION of the semi-span makes the VLM panels so thin
+    that the system is ill-conditioned, so the break is moved to that limit."""
     root, tip, semi = design.root_chord_m, design.tip_chord_m, design.span_m / 2
-    stations = [(0.0, root)]
-    if 0 < design.rect_fraction < 1:
-        stations.append((design.rect_fraction * semi, root))
-    stations.append((semi, root if design.rect_fraction == 1 else tip))
-    return stations
+    if design.rect_fraction == 1:
+        return [(0.0, root), (semi, root)]
+    fraction = min(max(design.rect_fraction, _MIN_SECTION), 1 - _MIN_SECTION)
+    if design.rect_fraction == 0:
+        return [(0.0, root), (semi, tip)]
+    y_break = fraction * semi
+    taper = (y_break - design.rect_fraction * semi) / (
+        semi - design.rect_fraction * semi
+    )
+    chord = root + (tip - root) * max(taper, 0.0)  # on the true planform
+    return [(0.0, root), (y_break, chord), (semi, tip)]
 
 
 def _airplane(design: AircraftDesign, mac_m: float, area_m2: float, x_ref_m: float):
@@ -122,14 +137,43 @@ def _strips(vlm, op, mask: np.ndarray):
     )
 
 
-def analyze(
+def _inviscid(design, airplane, tail_start):
+    """VLM at every alpha: (CL, Cm, induced CD, wing strips, tail strips), each strip
+    as (y, cl, area). Independent of speed and density."""
+    rows = []
+    for alpha_deg in _ALPHAS_DEG:
+        op = asb.OperatingPoint(velocity=_VLM_SPEED_MPS, alpha=alpha_deg)
+        vlm = asb.VortexLatticeMethod(
+            airplane,
+            op,
+            spanwise_resolution=_SPAN_PANELS,
+            chordwise_resolution=_CHORD_PANELS,
+        )
+        result = vlm.run()
+        on_wing = vlm.vortex_centers[:, 0] < tail_start
+        strips = []
+        for mask in (on_wing, ~on_wing):
+            y, lift, area = _strips(vlm, op, mask)
+            strips.append((y, lift / area, area))
+        rows.append((result["CL"], result["Cm"], result["CD"], *strips))
+    return rows
+
+
+def analyze(design: AircraftDesign, **conditions) -> AeroResult:
+    return analyze_speeds(
+        design, speeds_mps=(conditions.pop("speed_mps"),), **conditions
+    )[0]
+
+
+def analyze_speeds(
     design: AircraftDesign,
     *,
-    speed_mps: float,
+    speeds_mps: tuple[float, ...],
     rho_kgm3: float,
     temp_K: float,
     fuselage_np_shift: float = 0.0,
-) -> AeroResult:
+) -> list[AeroResult]:
+    """One result per speed; the VLM runs once and only the section polars repeat."""
     shape = geometry(design)
     mac, area = shape.mac_m, shape.wing_area_m2
     mu = _viscosity_Pas(temp_K)
@@ -139,73 +183,77 @@ def analyze(
     tail_chord = design.htail_area_m2 / math.sqrt(
         design.htail_aspect_ratio * design.htail_area_m2
     )
-
-    polars: dict[tuple, tuple] = {}
-
-    def polar(foil: str, chord_m: float):
-        key = (foil, round(rho_kgm3 * speed_mps * chord_m / mu, -2))
-        if key not in polars:
-            polars[key] = _section_polar(foil, key[1])
-        return polars[key]
-
-    rows = []  # per alpha: CL, Cm, induced CD, profile CD, wing strips (y, cl)
-    for alpha_deg in _ALPHAS_DEG:
-        op = asb.OperatingPoint(velocity=speed_mps, alpha=alpha_deg)
-        vlm = asb.VortexLatticeMethod(
-            airplane,
-            op,
-            spanwise_resolution=_SPAN_PANELS,
-            chordwise_resolution=_CHORD_PANELS,
-        )
-        result = vlm.run()
-        wing_mask = vlm.vortex_centers[:, 0] < tail_start
-        profile, wing_cl = 0.0, None
-        for mask, foil in ((wing_mask, WING_AIRFOIL), (~wing_mask, TAIL_AIRFOIL)):
-            y, lift, strip_area = _strips(vlm, op, mask)
-            cl_strip = lift / strip_area
-            for t, local_cl, local_area in zip(y, cl_strip, strip_area, strict=True):
-                chord = (
-                    np.interp(abs(t), wing_y, wing_chord)
-                    if foil == WING_AIRFOIL
-                    else tail_chord
-                )
-                _, polar_cl, polar_cd = polar(foil, chord)
-                profile += local_area * np.interp(local_cl, polar_cl, polar_cd) / area
-            if foil == WING_AIRFOIL:
-                wing_cl = (y, cl_strip)
-        rows.append((result["CL"], result["Cm"], result["CD"], profile, wing_cl))
-
+    rows = _inviscid(design, airplane, tail_start)
     alphas = np.radians(_ALPHAS_DEG)
-    cl, cm, cdi, cdp = (np.array([r[k] for r in rows]) for k in range(4))
+    cl, cm, cdi = (np.array([r[k] for r in rows]) for k in range(3))
     cl_slope, cl_zero = np.polyfit(alphas, cl, 1)
     cm_slope = np.polyfit(alphas, cm, 1)[0]
+    if not 0 < cl_slope < 4 * np.pi:  # a finite wing is below the 2 pi of a section
+        raise AeroFailure(f"lift slope {cl_slope:.3g} per rad")
     # Neutral point: where the moment about the reference does not change with alpha.
     x_np = x_ref - cm_slope / cl_slope * mac - fuselage_np_shift * mac
+    mid = int(np.argmin(abs(np.array(_ALPHAS_DEG) - 6.0)))
+    oswald = float(cl[mid] ** 2 / (math.pi * shape.aspect_ratio * cdi[mid]))
 
-    # Section stall: the VLM is linear, so each strip's cl is linear in alpha.
-    y, cl_lo = rows[0][4]
-    cl_hi = rows[-1][4][1]
-    slope = (cl_hi - cl_lo) / (alphas[-1] - alphas[0])
-    clmax = np.array(
-        [polar(WING_AIRFOIL, np.interp(abs(t), wing_y, wing_chord))[1][-1] for t in y]
-    )
-    reach = alphas[0] + (clmax - cl_lo) / slope  # alpha at which each strip stalls
-    stalled = int(np.argmin(np.where(slope > 0, reach, np.inf)))
-    alpha_stall = float(reach[stalled])
-    mid = _ALPHAS_DEG.index(6.0)
-    return AeroResult(
-        cl_alpha_per_rad=float(cl_slope),
-        alpha_zero_lift_rad=float(-cl_zero / cl_slope),
-        cl_max=float(cl_zero + cl_slope * alpha_stall),
-        alpha_stall_rad=alpha_stall,
-        stall_y_m=float(y[stalled]),
-        x_np_m=float(x_np),
-        alpha_rad=tuple(alphas.tolist()),
-        cl=tuple(cl.tolist()),
-        cd=tuple((cdi + cdp).tolist()),
-        cm=tuple(cm.tolist()),
-        oswald_efficiency=float(
-            cl[mid] ** 2 / (math.pi * shape.aspect_ratio * cdi[mid])
-        ),
-        min_tip_reynolds=float(rho_kgm3 * speed_mps * design.tip_chord_m / mu),
-    )
+    results = []
+    for speed in speeds_mps:
+        polars: dict[tuple, tuple] = {}
+
+        def polar(foil: str, chord_m: float, speed=speed, polars=polars):
+            key = (foil, round(rho_kgm3 * speed * chord_m / mu, -2))
+            if key not in polars:
+                polars[key] = _section_polar(foil, key[1])
+            return polars[key]
+
+        profile = np.zeros(len(rows))
+        for k, (*_, wing, tail) in enumerate(rows):
+            for (y, strip_cl, strip_area), foil in (
+                (wing, WING_AIRFOIL),
+                (tail, TAIL_AIRFOIL),
+            ):
+                for t, local_cl, local_area in zip(
+                    y, strip_cl, strip_area, strict=True
+                ):
+                    chord = (
+                        np.interp(abs(t), wing_y, wing_chord)
+                        if foil == WING_AIRFOIL
+                        else tail_chord
+                    )
+                    _, polar_cl, polar_cd = polar(foil, chord)
+                    profile[k] += (
+                        local_area * np.interp(local_cl, polar_cl, polar_cd) / area
+                    )
+
+        # Section stall: the VLM is linear, so each strip's cl is linear in alpha.
+        y, cl_lo, _ = rows[0][3]
+        cl_hi = rows[-1][3][1]
+        slope = (cl_hi - cl_lo) / (alphas[-1] - alphas[0])
+        clmax = np.array(
+            [
+                polar(WING_AIRFOIL, np.interp(abs(t), wing_y, wing_chord))[1][-1]
+                for t in y
+            ]
+        )
+        reach = alphas[0] + (clmax - cl_lo) / slope  # alpha at which each strip stalls
+        stalled = int(np.argmin(np.where(slope > 0, reach, np.inf)))
+        alpha_stall = float(reach[stalled])
+        # CLmax of the wing alone: the untrimmed tail would inflate it.
+        wing_cl = np.array([float(w[1] @ w[2]) / area for *_, w, _ in rows])
+        wing_slope, wing_zero = np.polyfit(alphas, wing_cl, 1)
+        results.append(
+            AeroResult(
+                cl_alpha_per_rad=float(cl_slope),
+                alpha_zero_lift_rad=float(-cl_zero / cl_slope),
+                cl_max=float(wing_zero + wing_slope * alpha_stall),
+                alpha_stall_rad=alpha_stall,
+                stall_y_m=float(y[stalled]),
+                x_np_m=float(x_np),
+                alpha_rad=tuple(alphas.tolist()),
+                cl=tuple(cl.tolist()),
+                cd=tuple((cdi + profile).tolist()),
+                cm=tuple(cm.tolist()),
+                oswald_efficiency=oswald,
+                min_tip_reynolds=float(rho_kgm3 * speed * design.tip_chord_m / mu),
+            )
+        )
+    return results
