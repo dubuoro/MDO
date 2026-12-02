@@ -15,6 +15,8 @@ from core.optimization.cache import EvaluationCache
 from core.optimization.problem import optimize
 from core.reporting.report_builder import build_report
 from core.robustness.ballast_table import ballast_table
+from core.robustness.monte_carlo import SEED, compare
+from core.robustness.uncertainty import BALLAST_QUANTILE, N_LOOP, samples
 from core.schemas import Regulation
 
 ROOT = Path(__file__).parent
@@ -47,6 +49,11 @@ def _arguments(argv):
         type=Path,
         default=DATA / "cache" / "evaluations.sqlite",
         help="evaluations already computed with the same inputs and code",
+    )
+    command.add_argument(
+        "--robust",
+        action="store_true",
+        help="add reduced and full Monte Carlo columns and a P95 ballast table",
     )
     command.add_argument("--out", type=Path, help="default: results/<topology>_<mode>")
     report = commands.add_parser(
@@ -138,10 +145,21 @@ def main(argv: list[str] | None = None) -> int:
     }
     out = args.out or ROOT / "results" / f"{args.topology}_{args.mode}"
     rows = [{"design": index} | _row(point) for index, point in enumerate(front)]
+    options = {}
+    if args.robust:
+        run["monte_carlo_seed"] = SEED
+        options = {
+            "quantile": BALLAST_QUANTILE,
+            "sample_set": samples(N_LOOP, SEED, full=False),
+        }
+        for row, point in zip(rows, front, strict=True):
+            row |= compare(
+                point.design, point.result.resolved.mtow_kg, scenarios.scenarios, setup
+            )
     ballast = [
         {"design": index} | row
         for index, point in enumerate(front)
-        for row in ballast_table(point.design, point.result.resolved, setup)
+        for row in ballast_table(point.design, point.result.resolved, setup, **options)
     ]
     _write(out, rows, ballast, run)
     print(f"{len(front)} designs on the front, written to {out}")

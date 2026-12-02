@@ -14,6 +14,11 @@ from core.evaluate import (
     runway_m,
     takeoffs,
 )
+from core.robustness.monte_carlo import (
+    distances_m,
+    largest_mass_at_quantile_kg,
+    quantile_m,
+)
 from core.schemas import AircraftDesign, ResolvedDesign, Scenario
 
 # Axes of the table: TODO_CONFIRMAR (ASSUMPTIONS #33).
@@ -45,21 +50,35 @@ def ballast_table(
     resolved: ResolvedDesign,
     setup: Setup,
     scenarios: tuple[Scenario, ...] | None = None,
+    *,
+    quantile: float | None = None,
+    sample_set=None,
 ) -> list[dict]:
     """One row per scenario. The structure is the one sized for `resolved`, so
-    masses above its take-off mass are flagged."""
+    masses above its take-off mass are flagged. With `quantile` and `sample_set`
+    the take-off distance is that quantile under uncertainty, against the
+    regulation limit instead of the nominal margin (D033)."""
     limits = setup.regulation.limits
     rows = []
     for scenario in scenarios or grid():
         condition = conditions_of((scenario,), setup)
         ((_, density, headwind),) = condition
-        mtow_kg = largest_takeoff_mass_kg(
-            design, resolved.empty_mass_kg, condition, setup
-        )
-        (takeoff,) = takeoffs(design, mtow_kg, condition, setup)
-        fits = takeoff.distance_m <= runway_m(setup)
+        if quantile is None:
+            mtow_kg = largest_takeoff_mass_kg(
+                design, resolved.empty_mass_kg, condition, setup
+            )
+            (takeoff,) = takeoffs(design, mtow_kg, condition, setup)
+            distance_m, runway = takeoff.distance_m, runway_m(setup)
+        else:
+            mtow_kg = largest_mass_at_quantile_kg(
+                design, resolved.empty_mass_kg, scenario, setup, quantile, sample_set
+            )
+            distance_m = quantile_m(
+                distances_m(design, mtow_kg, condition, setup, sample_set), quantile
+            )
+            runway = setup.regulation.limits.takeoff_distance_max_m
+        fits = distance_m <= runway
         payload_kg = mtow_kg - resolved.empty_mass_kg if fits else 0.0
-        distance_m = takeoff.distance_m
         rows.append(
             {
                 "field_altitude_m": scenario.altitude_m,
@@ -77,7 +96,8 @@ def ballast_table(
                 ),
                 "meets_minimum_payload": payload_kg >= limits.payload_min_kg,
                 "above_structural_design": mtow_kg > resolved.mtow_kg + 0.001,
-                "runway_margin": setup.takeoff_margin,
+                "runway_margin": setup.takeoff_margin if quantile is None else 0.0,
+                "takeoff_quantile": quantile,
                 "thrust_factor": setup.thrust_factor,
             }
         )

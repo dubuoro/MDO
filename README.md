@@ -29,8 +29,11 @@ uv pip compile --universal --python-version 3.13 --generate-hashes requirements.
 ## Optimize
 
 ```powershell
-python main.py optimize --topology mono_high
+python main.py optimize --topology mono_high --robust
+python main.py report results/mono_high_B
 ```
+
+`--robust` adds the take-off Monte Carlo and a P95 ballast table; `report` writes `report.md` with PNG plots.
 
 Writes the Pareto front (plot, CSV, ballast table and run record) to `results/`. Options and limits: [L0 optimization](docs/models/optimization.md).
 
