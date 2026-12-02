@@ -13,6 +13,7 @@ from core.catalog import load_catalog, load_reference
 from core.evaluate import make_setup
 from core.optimization.cache import EvaluationCache
 from core.optimization.problem import optimize
+from core.reporting.report_builder import build_report
 from core.robustness.ballast_table import ballast_table
 from core.schemas import Regulation
 
@@ -48,6 +49,10 @@ def _arguments(argv):
         help="evaluations already computed with the same inputs and code",
     )
     command.add_argument("--out", type=Path, help="default: results/<topology>_<mode>")
+    report = commands.add_parser(
+        "report", help="Markdown report from an optimize folder"
+    )
+    report.add_argument("folder", type=Path)
     return parser.parse_args(argv)
 
 
@@ -93,6 +98,9 @@ def _write(out: Path, rows: list[dict], ballast: list[dict], run: dict) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     args = _arguments(argv)
+    if args.command == "report":
+        print(f"report written to {build_report(args.folder)}")
+        return 0
     with (DATA / "regulations" / "2027.toml").open("rb") as file:
         regulation = Regulation.model_validate(tomllib.load(file))
     data = load_aircraft_data(args.data)
