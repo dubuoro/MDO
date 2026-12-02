@@ -155,19 +155,25 @@ def _largest_mass_kg(distance_at, low_kg: float, high_kg: float, limit_m: float)
     return low_kg
 
 
-def largest_takeoff_mass_kg(design, lightest_kg, conditions, setup) -> float:
+def largest_takeoff_mass_kg(
+    design, lightest_kg, conditions, setup, *, distance_of=None, limit_m=None
+) -> float:
     """Largest mass that fits the runway in every condition, up to the mass limit;
-    lightest_kg if even that does not fit or already exceeds the limit."""
+    lightest_kg if even that does not fit or already exceeds the limit.
+    `distance_of(mass_kg)` and `limit_m` replace the nominal distance and runway."""
     limit_kg = setup.regulation.limits.mtow_max_kg
     if lightest_kg >= limit_kg:
         return lightest_kg
     return _largest_mass_kg(
-        lambda mass: max(
-            t.distance_m for t in takeoffs(design, mass, conditions, setup)
+        distance_of
+        or (
+            lambda mass: max(
+                t.distance_m for t in takeoffs(design, mass, conditions, setup)
+            )
         ),
         lightest_kg,
         limit_kg,
-        runway_m(setup),
+        limit_m or runway_m(setup),
     )
 
 

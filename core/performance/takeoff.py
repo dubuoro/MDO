@@ -137,6 +137,8 @@ def simulate_takeoff(
     headwind_mps: float = 0.0,  # at wing height
     thrust_factor: float = 1.0,
     friction: float | None = None,  # dry runway by default
+    clmax_factor: float = 1.0,  # uncertainty multipliers, see core/robustness
+    cd0_factor: float = 1.0,
 ) -> Takeoff:
     thrust, ground = data.thrust, data.ground
     if thrust.reference_density_kgm3 is None:
@@ -149,8 +151,9 @@ def simulate_takeoff(
     # Ground effect on the lift-dependent drag, wing at height h.
     ratio = (16 * ground.wing_height_m / design.span_m) ** 2
     induced = drag_coefficient(cl_ground, 0.0, shape.aspect_ratio)
-    cd_ground = data.drag.cd0 + induced * ratio / (1 + ratio)
-    cl_max = data.wing_lift.clmax
+    cd0 = data.drag.cd0 * cd0_factor
+    cd_ground = cd0 + induced * ratio / (1 + ratio)
+    cl_max = data.wing_lift.clmax * clmax_factor
     cl_transition = TRANSITION_CL_FRACTION * cl_max
     return Takeoff(
         *takeoff_kernel(
@@ -161,7 +164,7 @@ def simulate_takeoff(
             cl_ground,
             cd_ground,
             cl_transition,
-            drag_coefficient(cl_transition, data.drag.cd0, shape.aspect_ratio),
+            drag_coefficient(cl_transition, cd0, shape.aspect_ratio),
             thrust.c0_N,
             thrust.c1_N_per_mps,
             thrust.c2_N_per_mps2,

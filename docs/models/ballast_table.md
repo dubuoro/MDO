@@ -27,6 +27,6 @@ For each condition, the largest take-off mass whose distance fits the runway les
 ## Limits
 
 - L0 [take-off](takeoff.md) model, uncalibrated; **not for loading a real aircraft**.
-- The margin is a fixed fraction of the runway. No percentile over uncertainty (M3, M5b).
+- By default the margin is a fixed fraction of the runway. With `--robust` the take-off distance is a P95 over uncertainty ([Monte Carlo](monte_carlo.md)).
 - No centre of gravity, trim or elevator check per load case (D027, M4).
-- No tailwind or crosswind rows; no plot yet.
+- No tailwind or crosswind rows; the report plots the table of the best design.
