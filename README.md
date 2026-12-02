@@ -33,7 +33,7 @@ python main.py optimize --topology mono_high --robust
 python main.py report results/mono_high_B
 ```
 
-`--robust` adds the take-off Monte Carlo and a P95 ballast table; `report` writes `report.md` with PNG plots.
+`--robust` sizes and constrains take-off at the P90 under uncertainty, and adds the Monte Carlo columns and a P95 ballast table (about 40 times slower per evaluation); `report` writes `report.md` with PNG plots.
 
 Writes the Pareto front (plot, CSV, ballast table and run record) to `results/`. Options and limits: [L0 optimization](docs/models/optimization.md).
 

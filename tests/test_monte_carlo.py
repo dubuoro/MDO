@@ -1,9 +1,12 @@
 """Take-off Monte Carlo: common samples, quantiles, ballast at a percentile."""
 
+import dataclasses
+
 import numpy as np
 from test_evaluate import REFERENCE, SCENARIOS, SETUP
 
 from core.evaluate import evaluate
+from core.optimization.cache import cache_key
 from core.robustness.ballast_table import ballast_table, grid
 from core.robustness.monte_carlo import SEED, compare, quantile_m, takeoff_quantile_m
 from core.robustness.uncertainty import N_LOOP, Priors, samples
@@ -49,3 +52,17 @@ def test_percentile_ballast_carries_less_than_nominal():
     for n, r in zip(nominal, robust, strict=True):
         assert r["max_payload_kg"] < n["max_payload_kg"]
         assert r["takeoff_quantile"] == 0.95 and r["runway_margin"] == 0.0
+
+
+def test_quantile_setup_sizes_the_mass_so_the_quantile_fits():
+    open_design = DESIGN.model_copy(update={"payload_kg": None})
+    robust_setup = dataclasses.replace(SETUP, takeoff_quantile=0.9)
+    nominal = evaluate(open_design, SCENARIOS, "L0", setup=SETUP).resolved
+    robust = evaluate(open_design, SCENARIOS, "L0", setup=robust_setup)
+    assert robust.resolved.mtow_kg < nominal.mtow_kg
+    assert robust.cut_stage is None
+    margin = compare(open_design, robust.resolved.mtow_kg, CONDITIONS, SETUP)
+    assert margin["robustness_margin"] > -0.01  # full set is near the reduced one
+    assert cache_key(open_design, SCENARIOS, "L0", robust_setup) != cache_key(
+        open_design, SCENARIOS, "L0", SETUP
+    )

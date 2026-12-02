@@ -3,6 +3,8 @@
 Equations, assumptions and limits: docs/models/monte_carlo.md.
 """
 
+from functools import cache
+
 import numpy as np
 
 from core.evaluate import Setup, conditions_of, largest_takeoff_mass_kg
@@ -11,6 +13,11 @@ from core.robustness.uncertainty import N_FULL, N_LOOP, QUANTILE, samples
 from core.schemas import AircraftDesign, Scenario
 
 SEED = 1  # recorded in every result that uses the sets
+
+
+@cache
+def loop_samples() -> np.ndarray:
+    return samples(N_LOOP, SEED, full=False)
 
 
 def distances_m(design, mtow_kg, conditions, setup: Setup, sample_set) -> np.ndarray:
