@@ -181,3 +181,58 @@ def test_stability_derivatives_work_on_a_biplane():
         biplane(), x_cg_m=analyze(biplane(), **AIR).x_np_m - 0.05, alpha_rad=0.05
     )
     assert all(math.isfinite(v) for v in d.values()) and d["Cma"] < 0
+
+
+@pytest.mark.parametrize(
+    "changes", [{"gap_m": 0.30}, {"gap_m": 0.03}, {"gap_m": 0.05, "decalage_rad": 0.17}]
+)
+def test_lower_wing_panels_are_told_apart_at_any_gap(changes):
+    # 6 x 8 panels per segment and side: the lower wing has one segment, the upper two
+    import aerosandbox as asb
+
+    from core.aerodynamics import aero_model
+
+    design = biplane(**changes)
+    shape = geometry(design)
+    airplane, tail_start = aero_model._airplane(
+        design, shape.mac_m, shape.wing_area_m2, design.root_chord_m / 4
+    )
+    vlm = asb.VortexLatticeMethod(
+        airplane,
+        asb.OperatingPoint(velocity=13.0, alpha=4.0),
+        spanwise_resolution=aero_model._SPAN_PANELS,
+        chordwise_resolution=aero_model._CHORD_PANELS,
+    )
+    vlm.run()  # builds the mesh
+    upper, lower, tail = aero_model._panel_masks(design, vlm, tail_start)
+    assert (upper.sum(), lower.sum()) == (192, 96)
+    assert vlm.vortex_centers[lower, 2].mean() < vlm.vortex_centers[upper, 2].mean()
+    assert tail.sum() == len(tail) - 288
+
+
+def test_analytical_neutral_point_refuses_a_biplane():
+    from core.aerodynamics.np_estimate import neutral_point
+
+    with pytest.raises(NotImplementedError):
+        neutral_point(biplane(), SETUP.data.stability)
+
+
+def test_positive_stagger_puts_the_lower_quarter_chord_aft():
+    from core.aerodynamics.aero_model import _airplane
+
+    def lower_quarter_chord_x(stagger_m: float) -> float:
+        design = biplane(stagger_m=stagger_m)
+        shape = geometry(design)
+        airplane, _ = _airplane(design, shape.mac_m, shape.wing_area_m2, 0.0)
+        section = airplane.wings[1].xsecs[0]
+        return section.xyz_le[0] + section.chord / 4
+
+    assert lower_quarter_chord_x(0.2) - lower_quarter_chord_x(0.0) == pytest.approx(0.2)
+    assert lower_quarter_chord_x(0.0) == pytest.approx(MONO.root_chord_m / 4)
+
+
+def test_munks_theorem_holds_over_a_wide_stagger_range():
+    e = [
+        analyze(biplane(stagger_m=s), **AIR).oswald_efficiency for s in (-0.5, 0.0, 0.5)
+    ]
+    assert max(e) / min(e) - 1 < 0.05

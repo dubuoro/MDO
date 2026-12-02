@@ -20,6 +20,8 @@ class NeutralPoint:
 
 
 def neutral_point(design: AircraftDesign, stability: Stability) -> NeutralPoint:
+    if design.topology != "mono_high":
+        raise NotImplementedError("the analytical neutral point is a monoplane model")
     shape = geometry(design)
     wing_slope = lift_slope_per_rad(shape.aspect_ratio)
     tail_slope = lift_slope_per_rad(design.htail_aspect_ratio)

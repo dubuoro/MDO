@@ -160,6 +160,24 @@ def _strips(vlm, op, mask: np.ndarray):
     )
 
 
+def _panel_masks(design, vlm, tail_start) -> list[np.ndarray]:
+    """Panel masks of the upper wing, the lower wing (biplane only) and the tail.
+
+    The VLM meshes the wings in `airplane.wings` order, both sides of each segment, so
+    ownership is by index; labelling by height fails at small gaps or large twist."""
+    on_wing = vlm.vortex_centers[:, 0] < tail_start
+    if design.topology != "biplane":
+        return [on_wing, ~on_wing]
+    per_segment = 2 * _SPAN_PANELS * _CHORD_PANELS
+    n_upper = (len(_wing_stations(design)) - 1) * per_segment
+    index = np.arange(len(on_wing))
+    upper = index < n_upper
+    lower = (index >= n_upper) & (index < n_upper + per_segment)
+    if not np.array_equal(upper | lower, on_wing):
+        raise AeroFailure("panel ownership does not match the VLM mesh")
+    return [upper, lower, ~on_wing]
+
+
 def _inviscid(design, airplane, tail_start):
     """VLM at every alpha: (CL, Cm, induced CD, strips), strips being the upper wing,
     the lower wing (biplane only) and the tail, each strip as (y, cl, area). Independent of speed and density."""
@@ -173,11 +191,7 @@ def _inviscid(design, airplane, tail_start):
             chordwise_resolution=_CHORD_PANELS,
         )
         result = vlm.run()
-        on_wing = vlm.vortex_centers[:, 0] < tail_start
-        masks = [on_wing, ~on_wing]
-        if design.topology == "biplane":  # the lower wing is the panels below mid-gap
-            lower = on_wing & (vlm.vortex_centers[:, 2] < -design.gap_m / 2)
-            masks = [on_wing & ~lower, lower, ~on_wing]
+        masks = _panel_masks(design, vlm, tail_start)
         strips = []
         for mask in masks:
             y, lift, area = _strips(vlm, op, mask)
