@@ -33,7 +33,9 @@ from core.environment.atmosphere import (
 )
 from core.geometry.parametric import Geometry, geometry
 from core.optimization.constraints import constraint_results
+from core.performance.mission_lite import mission_lite
 from core.performance.takeoff import simulate_takeoff
+from core.propulsion.powertrain import thrust_polynomial
 from core.propulsion.prop_data import PropTable, load_prop_table
 from core.schemas import (
     AircraftDesign,
@@ -206,6 +208,25 @@ def conditions_of(scenarios: Iterable[Scenario], setup: Setup) -> list[tuple]:
     ]
 
 
+def _thrust_override(design, density, setup):
+    """The catalog powertrain's thrust quadratic at this density, or None."""
+    if design.motor is None:
+        return None
+    motor, table, battery = propulsion_of(design, setup)
+    key = (
+        "thrust",
+        motor.model_dump_json(),
+        design.propeller,
+        battery.model_dump_json(),
+        round(density, 6),
+    )
+    if key not in setup.prop_tables:
+        setup.prop_tables[key] = thrust_polynomial(
+            motor, table, battery, rho_kgm3=density
+        )
+    return setup.prop_tables[key]
+
+
 def takeoffs(design, mtow_kg, conditions, setup, clmax=None):
     return [
         simulate_takeoff(
@@ -217,6 +238,7 @@ def takeoffs(design, mtow_kg, conditions, setup, clmax=None):
             thrust_factor=setup.thrust_factor,
             obstacle_height_m=setup.regulation.limits.obstacle_height_m,
             clmax=clmax,
+            thrust_override=_thrust_override(design, density, setup),
         )
         for _, density, headwind in conditions
     ]
@@ -262,6 +284,44 @@ def largest_takeoff_mass_kg(
         limit_kg,
         limit_m or runway_m(setup),
     )
+
+
+def _missions(design, mtow_kg, conditions, runs, clmax, setup):
+    """Mission energy per scenario; None without a catalog powertrain, and None for a
+    scenario the powertrain cannot fly (weak pack, no climb)."""
+    if design.motor is None:
+        return None
+    motor, table, battery = propulsion_of(design, setup)
+    missions = []
+    for (_, density, _), takeoff in zip(conditions, runs, strict=True):
+        try:
+            missions.append(
+                mission_lite(
+                    design,
+                    setup.data,
+                    motor,
+                    table,
+                    battery,
+                    mass_kg=mtow_kg,
+                    rho_kgm3=density,
+                    takeoff=takeoff,
+                    clmax=clmax if clmax else setup.data.wing_lift.clmax,
+                )
+            )
+        except ValueError:
+            missions.append(None)
+    return missions
+
+
+def _energy(missions):
+    """(e_req, e_usable) of the scenario with the worst margin: (0, 1), met, without a
+    catalog powertrain; value None when a scenario cannot be flown."""
+    if missions is None:
+        return (0.0, 1.0)
+    if any(m is None for m in missions):
+        return (None, 1.0)
+    worst = max(missions, key=lambda m: m.margin)
+    return (worst.e_req_Wh, worst.e_usable_Wh)
 
 
 def _stage_1(design, shape, scenarios, setup, base=None):
@@ -316,6 +376,8 @@ def _stage_1(design, shape, scenarios, setup, base=None):
             runway,
         ),
     }
+    missions = _missions(design, mtow_kg, conditions, runs, clmax, setup)
+    raw["energy"] = _energy(missions)
 
     # M1: the centre of gravity is imposed at the target static margin (D027).
     x_np_m = (
@@ -333,7 +395,9 @@ def _stage_1(design, shape, scenarios, setup, base=None):
         mass_properties=(MassProperties(load_case="full", cg_m=(x_cg_m, 0.0, 0.0)),),
     )
     per_scenario = []
-    for (name, density, headwind), takeoff in zip(conditions, runs, strict=True):
+    for (name, density, headwind), takeoff, mission in zip(
+        conditions, runs, missions or [None] * len(runs), strict=True
+    ):
         outputs = {
             "air_density_kgm3": density,
             "headwind_at_wing_mps": headwind,
@@ -341,6 +405,14 @@ def _stage_1(design, shape, scenarios, setup, base=None):
             "ground_roll_m": takeoff.ground_roll_m,
             "lift_off_speed_mps": takeoff.lift_off_speed_mps,
         }
+        if mission:
+            outputs |= {
+                "peak_power_W": mission.peak_power_W,
+                "peak_current_A": mission.peak_current_A,
+                "c_rate": mission.c_rate,
+                "e_req_Wh": mission.e_req_Wh,
+                "e_usable_Wh": mission.e_usable_Wh,
+            }
         per_scenario.append(
             ScenarioResult(
                 scenario=name,

@@ -140,8 +140,10 @@ def simulate_takeoff(
     clmax: float | None = None,  # 3D maximum lift, default from the aircraft data
     clmax_factor: float = 1.0,  # uncertainty multipliers, see core/robustness
     cd0_factor: float = 1.0,
+    thrust_override=None,  # a PolyThrust from the catalog powertrain (M3)
 ) -> Takeoff:
-    thrust, ground = data.thrust, data.ground
+    thrust = data.thrust if thrust_override is None else thrust_override
+    ground = data.ground
     if thrust.reference_density_kgm3 is None:
         raise ValueError("the thrust curve has no reference density")
     shape = geometry(design)

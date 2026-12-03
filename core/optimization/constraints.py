@@ -29,6 +29,9 @@ CONSTRAINTS = (
     Constraint("mtow", "1", "upper"),
     Constraint("payload", "1", "lower"),
     Constraint("takeoff", "1", "upper"),
+    # Mission energy margin (e_req - e_usable) / e_usable; trivially met without a
+    # catalog powertrain.
+    Constraint("energy", "1", "upper"),
 )
 
 
