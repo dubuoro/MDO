@@ -47,3 +47,7 @@ ASSUMPTIONS #48 to #52 (mission time, altitude and speed, landing time, reserve,
 - Idle landing: no energy and no landing distance.
 - L0 drag polar, constant `R_int`, constant SoC per phase, ideal ESC (no switching loss).
 - Not wired into `evaluate`, `Setup` or the optimizer.
+
+## Use in `evaluate`
+
+`evaluate` runs `mission_lite` for every scenario at the resolved take-off mass with that scenario's take-off result and density, and the `energy` constraint is the worst margin `(e_req - e_usable) / e_usable`. A scenario the powertrain cannot fly (weak pack, no climb, thrust below the cruise drag) makes `energy` take the sentinel instead of raising. See `docs/models/powertrain.md` for the reference table.

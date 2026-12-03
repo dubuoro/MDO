@@ -4,10 +4,13 @@ L0 runs stage 0 (cheap geometric checks) and stage 1 (mass and simplified take-o
 with cuts between stages only.
 """
 
+import argparse
 import hashlib
 import math
+import sys
+import tomllib
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from core.aerodynamics.aero_database import (
@@ -17,7 +20,15 @@ from core.aerodynamics.aero_database import (
 )
 from core.aerodynamics.aero_model import AeroFailure
 from core.aerodynamics.np_estimate import cg_for_static_margin_m, neutral_point
-from core.aircraft_data import AircraftData
+from core.aircraft_data import AircraftData, load_aircraft_data
+from core.catalog import (
+    Battery,
+    Catalog,
+    Motor,
+    ReferenceAircraft,
+    load_catalog,
+    load_reference,
+)
 from core.environment.atmosphere import (
     air_density_kgm3,
     isa_pressure_Pa,
@@ -25,7 +36,10 @@ from core.environment.atmosphere import (
 )
 from core.geometry.parametric import Geometry, geometry
 from core.optimization.constraints import constraint_results
+from core.performance.mission_lite import mission_lite
 from core.performance.takeoff import simulate_takeoff
+from core.propulsion.powertrain import thrust_polynomial
+from core.propulsion.prop_data import PropTable, load_prop_table
 from core.schemas import (
     AircraftDesign,
     EvalResult,
@@ -65,6 +79,32 @@ class Setup:
     takeoff_quantile: float | None = None
     # Level A cache of the L1 aerodynamic bases; not an option of the result.
     aero_cache: AeroCache = field(default_factory=AeroCache, compare=False)
+    # Catalog powertrain (M3): identified by `versions.catalog`, not options.
+    catalog: Catalog | None = field(default=None, compare=False)
+    catalog_dir: Path | None = field(default=None, compare=False)
+    reference: ReferenceAircraft | None = field(default=None, compare=False)
+    prop_tables: dict = field(default_factory=dict, compare=False)  # lazy, by id
+
+
+def propulsion_of(
+    design: AircraftDesign, setup: Setup
+) -> tuple[Motor, PropTable, Battery]:
+    """The catalog motor, propeller table and battery a design names."""
+    if setup.catalog is None or setup.catalog_dir is None:
+        raise ValueError("the setup has no catalog: pass catalog_dir to make_setup")
+
+    def find(group, wanted):
+        for item in group:
+            if item.id == wanted:
+                return item
+        raise ValueError(f"unknown catalog id {wanted!r}")
+
+    motor = find(setup.catalog.motors, design.motor)
+    propeller = find(setup.catalog.propellers, design.propeller)
+    battery = find(setup.catalog.batteries, design.battery)
+    if propeller.id not in setup.prop_tables:
+        setup.prop_tables[propeller.id] = load_prop_table(setup.catalog_dir, propeller)
+    return motor, setup.prop_tables[propeller.id], battery
 
 
 def _digest(*parts: bytes) -> str:
@@ -73,12 +113,53 @@ def _digest(*parts: bytes) -> str:
     return hashlib.sha256(content).hexdigest()[:16]
 
 
-def make_setup(data: AircraftData, regulation: Regulation, **options) -> Setup:
+def make_setup(
+    data: AircraftData,
+    regulation: Regulation,
+    *,
+    catalog_dir: Path | None = None,
+    reference_path: Path | None = None,
+    **options,
+) -> Setup:
     code = sorted((_ROOT / "core").rglob("*.py"))
+    catalog = load_catalog(catalog_dir) if catalog_dir else None
+    if catalog_dir and not reference_path:
+        raise ValueError(
+            "reference_path is required with catalog_dir: the empty mass moves "
+            "from the reference powertrain"
+        )
+    reference = load_reference(reference_path, catalog) if reference_path else None
+    mass_model = calibrate(data)
+    if catalog:
+        files = sorted(
+            (path for path in catalog_dir.rglob("*") if path.is_file()),
+            key=lambda path: path.as_posix(),
+        )
+        # The reference ids set the mass shift, so they are part of the version.
+        catalog_version = _digest(
+            *(path.read_bytes() for path in files), reference_path.read_bytes()
+        )
+        mass_kg = {f"motor:{m.id}": m.mass_kg for m in catalog.motors} | {
+            f"battery:{b.id}": b.mass_kg for b in catalog.batteries
+        }
+        mass_model = replace(
+            mass_model,
+            propulsion_kg=mass_kg,
+            reference_propulsion_kg=(
+                sum(
+                    mass_kg[f"{kind}:{getattr(reference, kind)}"]
+                    for kind in ("motor", "battery")
+                )
+                if reference
+                else 0.0
+            ),
+        )
+    else:
+        catalog_version = "unused at L0"
     versions = Versions(
         code=_digest(*(path.read_bytes() for path in code)),
         libraries=_digest((_ROOT / "requirements.lock").read_bytes()),
-        catalog="unused at L0",
+        catalog=catalog_version,
         regulation=_digest(regulation.model_dump_json().encode()),
         scoring_ruleset=regulation.scoring_ruleset,
         k_factors="none",
@@ -87,9 +168,12 @@ def make_setup(data: AircraftData, regulation: Regulation, **options) -> Setup:
     return Setup(
         data=data,
         regulation=regulation,
-        mass_model=calibrate(data),
+        mass_model=mass_model,
         ruleset=load_ruleset(regulation),
         versions=versions,
+        catalog=catalog,
+        catalog_dir=catalog_dir,
+        reference=reference,
         **options,
     )
 
@@ -138,6 +222,25 @@ def conditions_of(scenarios: Iterable[Scenario], setup: Setup) -> list[tuple]:
     ]
 
 
+def _thrust_override(design, density, setup):
+    """The catalog powertrain's thrust quadratic at this density, or None."""
+    if design.motor is None:
+        return None
+    motor, table, battery = propulsion_of(design, setup)
+    key = (
+        "thrust",
+        motor.model_dump_json(),
+        design.propeller,
+        battery.model_dump_json(),
+        round(density, 6),
+    )
+    if key not in setup.prop_tables:
+        setup.prop_tables[key] = thrust_polynomial(
+            motor, table, battery, rho_kgm3=density
+        )
+    return setup.prop_tables[key]
+
+
 def takeoffs(design, mtow_kg, conditions, setup, clmax=None):
     return [
         simulate_takeoff(
@@ -149,6 +252,7 @@ def takeoffs(design, mtow_kg, conditions, setup, clmax=None):
             thrust_factor=setup.thrust_factor,
             obstacle_height_m=setup.regulation.limits.obstacle_height_m,
             clmax=clmax,
+            thrust_override=_thrust_override(design, density, setup),
         )
         for _, density, headwind in conditions
     ]
@@ -194,6 +298,46 @@ def largest_takeoff_mass_kg(
         limit_kg,
         limit_m or runway_m(setup),
     )
+
+
+def _missions(design, mtow_kg, conditions, runs, clmax, setup):
+    """Mission energy per scenario; None without a catalog powertrain, and None for a
+    scenario the powertrain cannot fly (weak pack, no climb)."""
+    if design.motor is None:
+        return None
+    motor, table, battery = propulsion_of(design, setup)
+    missions = []
+    for (_, density, _), takeoff in zip(conditions, runs, strict=True):
+        try:
+            missions.append(
+                mission_lite(
+                    design,
+                    setup.data,
+                    motor,
+                    table,
+                    battery,
+                    mass_kg=mtow_kg,
+                    rho_kgm3=density,
+                    takeoff=takeoff,
+                    clmax=setup.data.wing_lift.clmax if clmax is None else clmax,
+                )
+            )
+        except ValueError:
+            missions.append(None)
+    return missions
+
+
+def _energy(missions):
+    """(e_req, e_usable) of the scenario with the worst margin: (0, 1), met, without a
+    catalog powertrain; value None when a scenario cannot be flown."""
+    if missions is None:
+        return (0.0, 1.0)
+    if any(m is None for m in missions):
+        return (None, 1.0)
+    worst = max(missions, key=lambda m: m.margin)
+    if not (math.isfinite(worst.e_req_Wh) and math.isfinite(worst.e_usable_Wh)):
+        return (None, 1.0)
+    return (worst.e_req_Wh, worst.e_usable_Wh)
 
 
 def _stage_1(design, shape, scenarios, setup, base=None):
@@ -248,6 +392,8 @@ def _stage_1(design, shape, scenarios, setup, base=None):
             runway,
         ),
     }
+    missions = _missions(design, mtow_kg, conditions, runs, clmax, setup)
+    raw["energy"] = _energy(missions)
 
     # M1: the centre of gravity is imposed at the target static margin (D027).
     x_np_m = (
@@ -265,7 +411,9 @@ def _stage_1(design, shape, scenarios, setup, base=None):
         mass_properties=(MassProperties(load_case="full", cg_m=(x_cg_m, 0.0, 0.0)),),
     )
     per_scenario = []
-    for (name, density, headwind), takeoff in zip(conditions, runs, strict=True):
+    for (name, density, headwind), takeoff, mission in zip(
+        conditions, runs, missions or [None] * len(runs), strict=True
+    ):
         outputs = {
             "air_density_kgm3": density,
             "headwind_at_wing_mps": headwind,
@@ -273,6 +421,14 @@ def _stage_1(design, shape, scenarios, setup, base=None):
             "ground_roll_m": takeoff.ground_roll_m,
             "lift_off_speed_mps": takeoff.lift_off_speed_mps,
         }
+        if mission:
+            outputs |= {
+                "peak_power_W": mission.peak_power_W,
+                "peak_current_A": mission.peak_current_A,
+                "c_rate": mission.c_rate,
+                "e_req_Wh": mission.e_req_Wh,
+                "e_usable_Wh": mission.e_usable_Wh,
+            }
         per_scenario.append(
             ScenarioResult(
                 scenario=name,
@@ -339,3 +495,58 @@ def evaluate(
         resolved=resolved,
         per_scenario=per_scenario,
     )
+
+
+def _report(label: str, result: EvalResult) -> None:
+    constraints = {item.name: item for item in result.constraints}
+    first = dict(result.per_scenario[0].outputs) if result.per_scenario else {}
+    resolved = result.resolved
+    print(f"{label}:")
+    if resolved:
+        print(
+            f"  mtow {resolved.mtow_kg:.2f} kg, payload {resolved.payload_kg:.2f} kg, "
+            f"empty {resolved.empty_mass_kg:.2f} kg, "
+            f"take-off {first.get('takeoff_distance_m', math.nan):.1f} m"
+        )
+    print(f"  energy margin {constraints['energy'].violation:+.2f} (<= 0 passes)")
+    if "peak_power_W" in first:
+        print(
+            f"  peak power {first['peak_power_W']:.0f} W, "
+            f"{first['peak_current_A']:.1f} A, {first['c_rate']:.1f} C "
+            f"(score penalty above the provisional limit, not a constraint)"
+        )
+
+
+def main(argv: list[str] | None = None) -> int:
+    """The reference aircraft with the measured thrust and with its catalog powertrain."""
+    parser = argparse.ArgumentParser(description=main.__doc__)
+    parser.add_argument("--catalog", type=Path, default=_ROOT / "data" / "catalog")
+    args = parser.parse_args(argv)
+    reference_dir = _ROOT / "data" / "reference_dummy"
+    try:
+        with (_ROOT / "data" / "regulations" / "2027.toml").open("rb") as file:
+            regulation = Regulation.model_validate(tomllib.load(file))
+        data = load_aircraft_data(reference_dir / "model.toml")
+        setup = make_setup(
+            data,
+            regulation,
+            catalog_dir=args.catalog,
+            reference_path=reference_dir / "aircraft.toml",
+        )
+        scenarios = setup.reference.scenarios
+        _report("measured thrust", evaluate(data.design, scenarios, "L0", setup=setup))
+        ids = {
+            "motor": setup.reference.motor,
+            "propeller": setup.reference.propeller,
+            "battery": setup.reference.battery,
+        }
+        chosen = AircraftDesign.model_validate({**data.design.model_dump(), **ids})
+        _report("catalog powertrain", evaluate(chosen, scenarios, "L0", setup=setup))
+    except (OSError, ValueError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

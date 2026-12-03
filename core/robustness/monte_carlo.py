@@ -24,6 +24,10 @@ def distances_m(
     design, mtow_kg, conditions, setup: Setup, sample_set, clmax=None
 ) -> np.ndarray:
     """Critical (worst condition) take-off distance of each sample row."""
+    if design.motor is not None:
+        raise ValueError(
+            "the catalog powertrain is not supported in the robustness paths yet"
+        )
     obstacle_m = setup.regulation.limits.obstacle_height_m
     out = []
     for row in sample_set:

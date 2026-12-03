@@ -92,6 +92,11 @@ class AircraftDesign(Model):
     gap_m: float | None = Field(default=None, gt=0)
     stagger_m: float | None = None
     decalage_rad: float | None = None
+    # Catalog powertrain ids, all or none (M3): the thrust, the mass and the energy
+    # check then come from the catalog instead of the aircraft data.
+    motor: Name | None = None
+    propeller: Name | None = None
+    battery: Name | None = None
 
     @model_validator(mode="before")
     @classmethod
@@ -117,6 +122,13 @@ class AircraftDesign(Model):
             raise ValueError("a biplane needs all five lower-wing fields")
         if self.topology == "mono_high" and any(v is not None for v in lower):
             raise ValueError("a monoplane takes no lower-wing fields")
+        return self
+
+    @model_validator(mode="after")
+    def _powertrain_all_or_none(self):
+        ids = (self.motor, self.propeller, self.battery)
+        if any(v is not None for v in ids) and any(v is None for v in ids):
+            raise ValueError("a catalog powertrain needs motor, propeller and battery")
         return self
 
 

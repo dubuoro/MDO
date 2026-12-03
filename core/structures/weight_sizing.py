@@ -4,7 +4,8 @@ Equations, assumptions and limits: docs/models/mass.md.
 """
 
 import math
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 
 from core.aircraft_data import AircraftData
 from core.geometry.parametric import geometry
@@ -27,6 +28,23 @@ class MassModel:
     other_kg: float  # fuselage, covering and everything the data does not list
     # One aircraft cannot calibrate the model (spec: fewer than three).
     warnings: tuple[str, ...] = ("uncalibrated",)
+    # Catalog masses by "motor:<id>" and "battery:<id>" (M3; propellers have no mass
+    # in the catalog and stay in the calibrated baseline). A design
+    # with a catalog powertrain moves the equipment mass by the difference from the
+    # reference ids, so the reference choice reproduces the calibrated mass.
+    propulsion_kg: Mapping[str, float] = field(default_factory=dict)
+    reference_propulsion_kg: float = 0.0
+
+    def _propulsion_shift_kg(self, design: AircraftDesign) -> float:
+        if design.motor is None:
+            return 0.0
+        keys = (f"motor:{design.motor}", f"battery:{design.battery}")
+        missing = [key for key in keys if key not in self.propulsion_kg]
+        if missing:
+            raise ValueError(f"the catalog has no mass for {', '.join(missing)}")
+        return (
+            sum(self.propulsion_kg[key] for key in keys) - self.reference_propulsion_kg
+        )
 
     def components_kg(self, design: AircraftDesign, mtow_kg: float) -> dict:
         tail_area_m2 = design.htail_area_m2 + design.vtail_area_m2
@@ -36,7 +54,7 @@ class MassModel:
             "tail_boom": self.boom_kg_per_m * design.tail_arm_m,
             "tails": self.tails_kg_per_m2 * tail_area_m2,
             "landing_gear": self.gear_per_mtow * mtow_kg,
-            "equipment": self.equipment_kg,
+            "equipment": self.equipment_kg + self._propulsion_shift_kg(design),
             "other": self.other_kg,
         }
 
