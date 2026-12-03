@@ -7,7 +7,7 @@ with cuts between stages only.
 import hashlib
 import math
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from core.aerodynamics.aero_database import (
@@ -18,6 +18,14 @@ from core.aerodynamics.aero_database import (
 from core.aerodynamics.aero_model import AeroFailure
 from core.aerodynamics.np_estimate import cg_for_static_margin_m, neutral_point
 from core.aircraft_data import AircraftData
+from core.catalog import (
+    Battery,
+    Catalog,
+    Motor,
+    ReferenceAircraft,
+    load_catalog,
+    load_reference,
+)
 from core.environment.atmosphere import (
     air_density_kgm3,
     isa_pressure_Pa,
@@ -26,6 +34,7 @@ from core.environment.atmosphere import (
 from core.geometry.parametric import Geometry, geometry
 from core.optimization.constraints import constraint_results
 from core.performance.takeoff import simulate_takeoff
+from core.propulsion.prop_data import PropTable, load_prop_table
 from core.schemas import (
     AircraftDesign,
     EvalResult,
@@ -65,6 +74,32 @@ class Setup:
     takeoff_quantile: float | None = None
     # Level A cache of the L1 aerodynamic bases; not an option of the result.
     aero_cache: AeroCache = field(default_factory=AeroCache, compare=False)
+    # Catalog powertrain (M3): identified by `versions.catalog`, not options.
+    catalog: Catalog | None = field(default=None, compare=False)
+    catalog_dir: Path | None = field(default=None, compare=False)
+    reference: ReferenceAircraft | None = field(default=None, compare=False)
+    prop_tables: dict = field(default_factory=dict, compare=False)  # lazy, by id
+
+
+def propulsion_of(
+    design: AircraftDesign, setup: Setup
+) -> tuple[Motor, PropTable, Battery]:
+    """The catalog motor, propeller table and battery a design names."""
+    if setup.catalog is None or setup.catalog_dir is None:
+        raise ValueError("the setup has no catalog: pass catalog_dir to make_setup")
+
+    def find(group, wanted):
+        for item in group:
+            if item.id == wanted:
+                return item
+        raise ValueError(f"unknown catalog id {wanted!r}")
+
+    motor = find(setup.catalog.motors, design.motor)
+    propeller = find(setup.catalog.propellers, design.propeller)
+    battery = find(setup.catalog.batteries, design.battery)
+    if propeller.id not in setup.prop_tables:
+        setup.prop_tables[propeller.id] = load_prop_table(setup.catalog_dir, propeller)
+    return motor, setup.prop_tables[propeller.id], battery
 
 
 def _digest(*parts: bytes) -> str:
@@ -73,12 +108,42 @@ def _digest(*parts: bytes) -> str:
     return hashlib.sha256(content).hexdigest()[:16]
 
 
-def make_setup(data: AircraftData, regulation: Regulation, **options) -> Setup:
+def make_setup(
+    data: AircraftData,
+    regulation: Regulation,
+    *,
+    catalog_dir: Path | None = None,
+    reference_path: Path | None = None,
+    **options,
+) -> Setup:
     code = sorted((_ROOT / "core").rglob("*.py"))
+    catalog = load_catalog(catalog_dir) if catalog_dir else None
+    reference = load_reference(reference_path, catalog) if reference_path else None
+    mass_model = calibrate(data)
+    if catalog:
+        files = sorted(path for path in catalog_dir.rglob("*") if path.is_file())
+        catalog_version = _digest(*(path.read_bytes() for path in files))
+        mass_kg = {f"motor:{m.id}": m.mass_kg for m in catalog.motors} | {
+            f"battery:{b.id}": b.mass_kg for b in catalog.batteries
+        }
+        mass_model = replace(
+            mass_model,
+            propulsion_kg=mass_kg,
+            reference_propulsion_kg=(
+                sum(
+                    mass_kg[f"{kind}:{getattr(reference, kind)}"]
+                    for kind in ("motor", "battery")
+                )
+                if reference
+                else 0.0
+            ),
+        )
+    else:
+        catalog_version = "unused at L0"
     versions = Versions(
         code=_digest(*(path.read_bytes() for path in code)),
         libraries=_digest((_ROOT / "requirements.lock").read_bytes()),
-        catalog="unused at L0",
+        catalog=catalog_version,
         regulation=_digest(regulation.model_dump_json().encode()),
         scoring_ruleset=regulation.scoring_ruleset,
         k_factors="none",
@@ -87,9 +152,12 @@ def make_setup(data: AircraftData, regulation: Regulation, **options) -> Setup:
     return Setup(
         data=data,
         regulation=regulation,
-        mass_model=calibrate(data),
+        mass_model=mass_model,
         ruleset=load_ruleset(regulation),
         versions=versions,
+        catalog=catalog,
+        catalog_dir=catalog_dir,
+        reference=reference,
         **options,
     )
 
