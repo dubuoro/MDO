@@ -137,3 +137,12 @@ def test_command_fails_cleanly_on_a_missing_catalog(capsys):
 
     assert main(["--catalog", "nowhere"]) == 1
     assert "error" in capsys.readouterr().err
+
+
+def test_energy_entry_is_none_when_a_value_is_not_finite():
+    from types import SimpleNamespace
+
+    from core.evaluate import _energy
+
+    bad = SimpleNamespace(margin=1.0, e_req_Wh=float("nan"), e_usable_Wh=10.0)
+    assert _energy([bad]) == (None, 1.0)

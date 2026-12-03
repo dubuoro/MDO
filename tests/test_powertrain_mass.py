@@ -83,3 +83,21 @@ def test_catalog_version_is_a_digest_that_follows_the_files(tmp_path):
         reference_path=DATA / "reference_dummy" / "aircraft.toml",
     )
     assert edited.versions.catalog != SETUP.versions.catalog
+
+
+def test_catalog_without_a_reference_raises():
+    with pytest.raises(ValueError, match="reference_path"):
+        make_setup(REFERENCE, REGULATION, catalog_dir=DATA / "catalog")
+
+
+def test_the_reference_ids_are_part_of_the_catalog_version(tmp_path):
+    text = (DATA / "reference_dummy" / "aircraft.toml").read_text(encoding="utf-8")
+    other = tmp_path / "aircraft.toml"
+    other.write_text(
+        text.replace('battery = "generic-6s"', 'battery = "generic-4s"'),
+        encoding="utf-8",
+    )
+    edited = make_setup(
+        REFERENCE, REGULATION, catalog_dir=DATA / "catalog", reference_path=other
+    )
+    assert edited.versions.catalog != SETUP.versions.catalog

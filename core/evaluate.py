@@ -123,11 +123,22 @@ def make_setup(
 ) -> Setup:
     code = sorted((_ROOT / "core").rglob("*.py"))
     catalog = load_catalog(catalog_dir) if catalog_dir else None
+    if catalog_dir and not reference_path:
+        raise ValueError(
+            "reference_path is required with catalog_dir: the empty mass moves "
+            "from the reference powertrain"
+        )
     reference = load_reference(reference_path, catalog) if reference_path else None
     mass_model = calibrate(data)
     if catalog:
-        files = sorted(path for path in catalog_dir.rglob("*") if path.is_file())
-        catalog_version = _digest(*(path.read_bytes() for path in files))
+        files = sorted(
+            (path for path in catalog_dir.rglob("*") if path.is_file()),
+            key=lambda path: path.as_posix(),
+        )
+        # The reference ids set the mass shift, so they are part of the version.
+        catalog_version = _digest(
+            *(path.read_bytes() for path in files), reference_path.read_bytes()
+        )
         mass_kg = {f"motor:{m.id}": m.mass_kg for m in catalog.motors} | {
             f"battery:{b.id}": b.mass_kg for b in catalog.batteries
         }
@@ -308,7 +319,7 @@ def _missions(design, mtow_kg, conditions, runs, clmax, setup):
                     mass_kg=mtow_kg,
                     rho_kgm3=density,
                     takeoff=takeoff,
-                    clmax=clmax if clmax else setup.data.wing_lift.clmax,
+                    clmax=setup.data.wing_lift.clmax if clmax is None else clmax,
                 )
             )
         except ValueError:
@@ -324,6 +335,8 @@ def _energy(missions):
     if any(m is None for m in missions):
         return (None, 1.0)
     worst = max(missions, key=lambda m: m.margin)
+    if not (math.isfinite(worst.e_req_Wh) and math.isfinite(worst.e_usable_Wh)):
+        return (None, 1.0)
     return (worst.e_req_Wh, worst.e_usable_Wh)
 
 
