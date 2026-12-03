@@ -121,3 +121,19 @@ def test_design_is_not_mutated_with_ids():
     snapshot = before.model_dump()
     evaluate(before, SCENARIOS, "L0", setup=SETUP)
     assert before.model_dump() == snapshot
+
+
+def test_command_prints_both_runs(capsys):
+    from core.evaluate import main
+
+    assert main([]) == 0
+    out_text = capsys.readouterr().out
+    for word in ("measured thrust", "catalog powertrain", "energy", "peak power"):
+        assert word in out_text
+
+
+def test_command_fails_cleanly_on_a_missing_catalog(capsys):
+    from core.evaluate import main
+
+    assert main(["--catalog", "nowhere"]) == 1
+    assert "error" in capsys.readouterr().err

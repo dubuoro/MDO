@@ -31,3 +31,16 @@ Reading: the level depends strongly on the pack voltage, which is unknown for th
 - Constant SoC during the evaluation; `Voc(SoC)` straight line.
 - APC tables are computed, not measured; the propeller variant ("E") is assumed (catalog note); `Ct`/`Cp` near stall and at very low rpm come from the table edge.
 - The quadratic fit is valid over 0 to 20 m/s only.
+
+## Use in `evaluate`
+
+A design that names `motor`, `propeller` and `battery` (all or none) takes its take-off thrust from `thrust_polynomial` at each scenario's air density, in place of the 2026 measured curve (`thrust_factor` still scales it). The fit is cached per setup. The empty mass follows the chosen motor and battery (ASSUMPTIONS #53), the `energy` constraint comes from `mission_lite` (#54), and `peak_power_W`, `peak_current_A` and `c_rate` are scenario outputs, never constraints (D042). Warm, `evaluate` costs about 20 ms against 1.5 ms with the measured curve.
+
+Reference aircraft (`python -m core.evaluate`, L0, reference scenarios):
+
+| | mtow | payload | empty | take-off | energy G | peak power |
+|---|---|---|---|---|---|---|
+| measured thrust | 10.36 kg | 6.85 kg | 3.52 kg | 46.6 m | -1.00 (trivial) | none |
+| catalog powertrain | 15.03 kg | 11.28 kg | 3.75 kg | 48.4 m | -0.85 | 1478 W, 61.3 A, 12.3 C |
+
+The catalog case lifts about 4.4 kg more because the reference motor, the APC 22x12E and the synthetic 6S 5000 mAh pack give more thrust than the 2026 measurement; this is a verified comparison, not a validated one. Propellers without a performance file (Falcon) raise `ValueError`; the robustness paths refuse catalog designs (D043).

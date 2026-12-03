@@ -4,8 +4,11 @@ L0 runs stage 0 (cheap geometric checks) and stage 1 (mass and simplified take-o
 with cuts between stages only.
 """
 
+import argparse
 import hashlib
 import math
+import sys
+import tomllib
 from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -17,7 +20,7 @@ from core.aerodynamics.aero_database import (
 )
 from core.aerodynamics.aero_model import AeroFailure
 from core.aerodynamics.np_estimate import cg_for_static_margin_m, neutral_point
-from core.aircraft_data import AircraftData
+from core.aircraft_data import AircraftData, load_aircraft_data
 from core.catalog import (
     Battery,
     Catalog,
@@ -479,3 +482,58 @@ def evaluate(
         resolved=resolved,
         per_scenario=per_scenario,
     )
+
+
+def _report(label: str, result: EvalResult) -> None:
+    constraints = {item.name: item for item in result.constraints}
+    first = dict(result.per_scenario[0].outputs) if result.per_scenario else {}
+    resolved = result.resolved
+    print(f"{label}:")
+    if resolved:
+        print(
+            f"  mtow {resolved.mtow_kg:.2f} kg, payload {resolved.payload_kg:.2f} kg, "
+            f"empty {resolved.empty_mass_kg:.2f} kg, "
+            f"take-off {first.get('takeoff_distance_m', math.nan):.1f} m"
+        )
+    print(f"  energy margin {constraints['energy'].violation:+.2f} (<= 0 passes)")
+    if "peak_power_W" in first:
+        print(
+            f"  peak power {first['peak_power_W']:.0f} W, "
+            f"{first['peak_current_A']:.1f} A, {first['c_rate']:.1f} C "
+            f"(score penalty above the provisional limit, not a constraint)"
+        )
+
+
+def main(argv: list[str] | None = None) -> int:
+    """The reference aircraft with the measured thrust and with its catalog powertrain."""
+    parser = argparse.ArgumentParser(description=main.__doc__)
+    parser.add_argument("--catalog", type=Path, default=_ROOT / "data" / "catalog")
+    args = parser.parse_args(argv)
+    reference_dir = _ROOT / "data" / "reference_dummy"
+    try:
+        with (_ROOT / "data" / "regulations" / "2027.toml").open("rb") as file:
+            regulation = Regulation.model_validate(tomllib.load(file))
+        data = load_aircraft_data(reference_dir / "model.toml")
+        setup = make_setup(
+            data,
+            regulation,
+            catalog_dir=args.catalog,
+            reference_path=reference_dir / "aircraft.toml",
+        )
+        scenarios = setup.reference.scenarios
+        _report("measured thrust", evaluate(data.design, scenarios, "L0", setup=setup))
+        ids = {
+            "motor": setup.reference.motor,
+            "propeller": setup.reference.propeller,
+            "battery": setup.reference.battery,
+        }
+        chosen = AircraftDesign.model_validate({**data.design.model_dump(), **ids})
+        _report("catalog powertrain", evaluate(chosen, scenarios, "L0", setup=setup))
+    except (OSError, ValueError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

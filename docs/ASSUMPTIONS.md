@@ -56,3 +56,5 @@ Every `TODO_CONFIRM` in code or data gets a row here. A row closes when the valu
 | 50 | Landing time of `mission_lite` (`TODO_CONFIRM`) | 15 s of approach and landing with the motor at idle, no propulsion energy; no source | M3 |
 | 51 | Energy reserve of `mission_lite` (`TODO_CONFIRM`) | 20 % of the phase energy, standing in for turns, avionics and servos; no source | M3 |
 | 52 | Usable discharge fraction (`TODO_CONFIRM`, closes the battery half of #18) | 0.8 of the pack, `Voc` averaged between SoC 1 and 0.2; no source | M3 |
+| 53 | Mass of a catalog powertrain in `evaluate` (`TODO_CONFIRM`) | the empty mass moves by (chosen motor + battery) minus (reference motor + battery) catalog masses; the catalog has no propeller mass, so propellers stay in the calibrated baseline (no invented value); cables and ESC unchanged | M3 |
+| 54 | Energy margin of a design in `evaluate` | the worst scenario margin of `mission_lite` (lowest density), full pack, provisional #44 to #52; designs without catalog ids get a trivially met entry | M3 |
