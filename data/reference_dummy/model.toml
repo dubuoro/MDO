@@ -68,3 +68,13 @@ items = [
     { name = "speed controller", count = 1, mass_kg = 0.07 },
     { name = "other electronics", count = 1, mass_kg = 0.30 },
 ]
+
+# Invented positions along the fuselage (datum: wing root leading edge).
+[layout]
+nature = "synthetic"
+gear_x_m = 0.15
+equipment_x_m = -0.20
+other_x_m = 0.30
+battery_x_min_m = -0.60
+battery_x_max_m = 0.10
+todo_confirm = ["gear_x_m", "equipment_x_m", "other_x_m", "battery_x_min_m", "battery_x_max_m"]

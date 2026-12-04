@@ -85,6 +85,22 @@ class Equipment(Block):
     items: tuple[EquipmentItem, ...] = Field(min_length=1)
 
 
+class Layout(Block):
+    """Longitudinal positions (m, from the wing root leading edge, aft positive)."""
+
+    gear_x_m: float
+    equipment_x_m: float  # motor, controller, servos and electronics, lumped
+    other_x_m: float  # fuselage and everything unlisted, lumped
+    battery_x_min_m: float
+    battery_x_max_m: float
+
+    @model_validator(mode="after")
+    def _window(self):
+        if self.battery_x_min_m >= self.battery_x_max_m:
+            raise ValueError("battery_x_min_m must be below battery_x_max_m")
+        return self
+
+
 class DesignPoint(Block):
     """Masses the structure of `design` corresponds to."""
 
@@ -118,6 +134,7 @@ class AircraftData(Model):
     structure: Structure
     equipment: Equipment
     design_point: DesignPoint
+    layout: Layout | None = None  # None: the CG is imposed (D027)
     telemetry: Telemetry | None = None
     loaded_mass: LoadedMass | None = None
 

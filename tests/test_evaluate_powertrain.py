@@ -55,7 +55,7 @@ def with_battery(**changes):
 
 def test_no_ids_gives_a_trivially_satisfied_energy_entry():
     result = ev()
-    assert NAMES[-1] == "energy" and "power" not in NAMES
+    assert "energy" in NAMES and "power" not in NAMES
     assert by_name(result)["energy"].violation <= 0
 
 
