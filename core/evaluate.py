@@ -57,6 +57,7 @@ from core.schemas import (
     Versions,
 )
 from core.scoring import ScoringRuleset, load_ruleset
+from core.structures.landing_gear import prop_clearance_m, tip_back_rad, turnover_rad
 from core.structures.mass_balance import battery_x_m, cg_x_m
 from core.structures.weight_sizing import MassModel, calibrate
 
@@ -78,6 +79,10 @@ class Setup:
     thrust_factor: float = 1.0
     target_static_margin: float = 0.09
     sm_envelope: tuple[float, float] = (0.03, 0.20)  # all load cases, TODO_CONFIRM
+    # Gear, TODO_CONFIRM (ASSUMPTIONS #8, #57): rad, rad, m.
+    tip_back_range_rad: tuple[float, float] = (math.radians(12), math.radians(16))
+    turnover_max_rad: float = math.radians(55)
+    prop_clearance_min_m: float = 0.05
     min_vtail_volume: float = 0.07
     min_htail_volume: float = 0.647  # the tail flown in 2026
     # Quantile of the take-off distance under uncertainty (D033): when set, it
@@ -346,6 +351,15 @@ def _energy(missions):
     return (worst.e_req_Wh, worst.e_usable_Wh)
 
 
+_BALANCE_NAMES = (
+    "battery_fit",
+    "cg_envelope",
+    "tip_back",
+    "turnover",
+    "prop_clearance",
+)
+
+
 def _balance(design, shape, mtow_kg, empty_kg, payload_kg, x_np_m, setup):
     """(x_bat_m, mass properties per load case, raw constraints); D044.
 
@@ -358,7 +372,7 @@ def _balance(design, shape, mtow_kg, empty_kg, payload_kg, x_np_m, setup):
         return (
             None,
             (MassProperties(load_case="full", cg_m=(x_cg_m, 0.0, 0.0)),),
-            {"battery_fit": (1.0, 1.0), "cg_envelope": (1.0, 1.0)},
+            {name: (1.0, 1.0) for name in _BALANCE_NAMES},
         )
     parts = setup.mass_model.components_kg(design, mtow_kg)
     battery_kg = _battery_kg(design, setup)
@@ -387,7 +401,7 @@ def _balance(design, shape, mtow_kg, empty_kg, payload_kg, x_np_m, setup):
         layout.battery_x_min_m,
         layout.battery_x_max_m,
     )
-    properties, worst_m = [], 0.0
+    properties, worst_m, tip_backs, turnovers = [], 0.0, [], []
     for name, case_payload_kg, case in cases:
         cg_m = cg_x_m(
             [*fixed, (battery_kg, x_bat_m), (case_payload_kg, case.x_payload_m)]
@@ -396,6 +410,24 @@ def _balance(design, shape, mtow_kg, empty_kg, payload_kg, x_np_m, setup):
         lo, hi = setup.sm_envelope
         worst_m = max(worst_m, lo - margin, margin - hi)
         properties.append(MassProperties(load_case=name, cg_m=(cg_m, 0.0, 0.0)))
+        tip_backs.append(tip_back_rad(layout.gear_x_m, cg_m, layout.cg_height_m))
+        turnovers.append(
+            turnover_rad(
+                layout.nose_gear_x_m,
+                layout.gear_x_m,
+                cg_m,
+                layout.gear_track_m,
+                layout.cg_height_m,
+            )
+        )
+    lo, hi = setup.tip_back_range_rad
+    out_of_range = max(max(lo - t, t - hi, 0.0) for t in tip_backs) / (hi - lo)
+    clearance_m = setup.prop_clearance_min_m  # no catalog propeller: not checked
+    if design.propeller is not None:
+        diameter_m = next(
+            p.diameter_m for p in setup.catalog.propellers if p.id == design.propeller
+        )
+        clearance_m = prop_clearance_m(layout.prop_axis_height_m, diameter_m)
     length_m = layout.battery_x_max_m - layout.battery_x_min_m
     return (
         x_bat_m,
@@ -403,6 +435,9 @@ def _balance(design, shape, mtow_kg, empty_kg, payload_kg, x_np_m, setup):
         {
             "battery_fit": (1 + shortfall_m / length_m, 1.0),
             "cg_envelope": (1 + worst_m, 1.0),
+            "tip_back": (1 + out_of_range, 1.0),
+            "turnover": (max(turnovers), setup.turnover_max_rad),
+            "prop_clearance": (clearance_m, setup.prop_clearance_min_m),
         },
     )
 

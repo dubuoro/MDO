@@ -88,7 +88,11 @@ class Equipment(Block):
 class Layout(Block):
     """Longitudinal positions (m, from the wing root leading edge, aft positive)."""
 
-    gear_x_m: float
+    gear_x_m: float  # main wheels
+    nose_gear_x_m: float
+    gear_track_m: float = Field(gt=0)  # between the main wheels
+    cg_height_m: float = Field(gt=0)  # above the ground, level, all load cases
+    prop_axis_height_m: float = Field(gt=0)
     equipment_x_m: float  # motor, controller, servos and electronics, lumped
     other_x_m: float  # fuselage and everything unlisted, lumped
     battery_x_min_m: float

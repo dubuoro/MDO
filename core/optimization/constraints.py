@@ -36,6 +36,11 @@ CONSTRAINTS = (
     # its length; the static margin outside the load case envelope.
     Constraint("battery_fit", "1", "upper"),
     Constraint("cg_envelope", "1", "upper"),
+    # Gear (D045): tip-back out of its range (1 + excursion over the range width),
+    # turnover angle against its limit, propeller clearance against its minimum.
+    Constraint("tip_back", "1", "upper"),
+    Constraint("turnover", "1", "upper"),
+    Constraint("prop_clearance", "1", "lower"),
 )
 
 
