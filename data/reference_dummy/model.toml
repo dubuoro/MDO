@@ -72,9 +72,13 @@ items = [
 # Invented positions along the fuselage (datum: wing root leading edge).
 [layout]
 nature = "synthetic"
-gear_x_m = 0.15
+gear_x_m = 0.26
+nose_gear_x_m = -0.45
+gear_track_m = 0.60
+cg_height_m = 0.30
+prop_axis_height_m = 0.40
 equipment_x_m = -0.20
 other_x_m = 0.30
 battery_x_min_m = -0.60
 battery_x_max_m = 0.10
-todo_confirm = ["gear_x_m", "equipment_x_m", "other_x_m", "battery_x_min_m", "battery_x_max_m"]
+todo_confirm = ["gear_x_m", "nose_gear_x_m", "gear_track_m", "cg_height_m", "prop_axis_height_m", "equipment_x_m", "other_x_m", "battery_x_min_m", "battery_x_max_m"]

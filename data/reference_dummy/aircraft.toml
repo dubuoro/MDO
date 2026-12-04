@@ -25,14 +25,14 @@ altitude_m = 600
 [[load_cases]]
 name = "full"
 payload_kg = 10.0
-x_payload_m = 0.20
+x_payload_m = 0.18
 
 [[load_cases]]
 name = "partial"
 payload_kg = 5.0
-x_payload_m = 0.20
+x_payload_m = 0.18
 
 [[load_cases]]
 name = "empty"
 payload_kg = 0.0
-x_payload_m = 0.20
+x_payload_m = 0.18

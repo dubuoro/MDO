@@ -89,3 +89,34 @@ def test_without_a_layout_the_cg_stays_imposed():
     result = run(setup)
     assert result.resolved.x_bat_m is None
     assert by_name(result)["battery_fit"].violation <= 0
+
+
+def test_reference_gear_passes_and_a_forward_main_gear_fails_tip_back():
+    result = run()
+    assert all(by_name(result)[n].violation <= 0 for n in ("tip_back", "turnover"))
+    layout = REFERENCE.layout.model_copy(update={"gear_x_m": 0.0})
+    setup = dataclasses.replace(
+        SETUP, data=REFERENCE.model_copy(update={"layout": layout})
+    )
+    assert by_name(run(setup))["tip_back"].violation > 0
+
+
+def test_a_narrow_track_fails_turnover_and_a_low_prop_fails_clearance():
+    narrow = REFERENCE.layout.model_copy(update={"gear_track_m": 0.1})
+    setup = dataclasses.replace(
+        SETUP, data=REFERENCE.model_copy(update={"layout": narrow})
+    )
+    assert by_name(run(setup))["turnover"].violation > 0
+    low = REFERENCE.layout.model_copy(update={"prop_axis_height_m": 0.2})
+    setup = dataclasses.replace(
+        SETUP, data=REFERENCE.model_copy(update={"layout": low})
+    )
+    design = REFERENCE.design.model_copy(
+        update={
+            "motor": SETUP.reference.motor,
+            "propeller": SETUP.reference.propeller,
+            "battery": SETUP.reference.battery,
+        }
+    )
+    result = evaluate(design, SETUP.reference.scenarios, "L0", setup=setup)
+    assert by_name(result)["prop_clearance"].violation > 0
