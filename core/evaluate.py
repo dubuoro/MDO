@@ -19,7 +19,11 @@ from core.aerodynamics.aero_database import (
     neutral_point_error,
 )
 from core.aerodynamics.aero_model import AeroFailure
-from core.aerodynamics.np_estimate import cg_for_static_margin_m, neutral_point
+from core.aerodynamics.np_estimate import (
+    cg_for_static_margin_m,
+    neutral_point,
+    static_margin,
+)
 from core.aircraft_data import AircraftData, load_aircraft_data
 from core.catalog import (
     Battery,
@@ -53,6 +57,7 @@ from core.schemas import (
     Versions,
 )
 from core.scoring import ScoringRuleset, load_ruleset
+from core.structures.mass_balance import battery_x_m, cg_x_m
 from core.structures.weight_sizing import MassModel, calibrate
 
 _ROOT = Path(__file__).parents[1]
@@ -72,6 +77,7 @@ class Setup:
     takeoff_margin: float = 0.05  # fraction of the runway kept free
     thrust_factor: float = 1.0
     target_static_margin: float = 0.09
+    sm_envelope: tuple[float, float] = (0.03, 0.20)  # all load cases, TODO_CONFIRM
     min_vtail_volume: float = 0.07
     min_htail_volume: float = 0.647  # the tail flown in 2026
     # Quantile of the take-off distance under uncertainty (D033): when set, it
@@ -340,6 +346,76 @@ def _energy(missions):
     return (worst.e_req_Wh, worst.e_usable_Wh)
 
 
+def _balance(design, shape, mtow_kg, empty_kg, payload_kg, x_np_m, setup):
+    """(x_bat_m, mass properties per load case, raw constraints); D044.
+
+    Without a layout or a reference aircraft the CG is imposed at the target static
+    margin with the payload on it (D027) and both constraints are met.
+    """
+    layout, reference = setup.data.layout, setup.reference
+    if layout is None or reference is None:
+        x_cg_m = cg_for_static_margin_m(x_np_m, setup.target_static_margin, shape.mac_m)
+        return (
+            None,
+            (MassProperties(load_case="full", cg_m=(x_cg_m, 0.0, 0.0)),),
+            {"battery_fit": (1.0, 1.0), "cg_envelope": (1.0, 1.0)},
+        )
+    parts = setup.mass_model.components_kg(design, mtow_kg)
+    battery_kg = _battery_kg(design, setup)
+    x_ac_m = design.root_chord_m / 4  # the L0 neutral point's wing reference
+    fixed = [
+        (parts["wing_spar"] + parts["wing_ribs"], x_ac_m),
+        (parts["tail_boom"], x_ac_m + design.tail_arm_m / 2),
+        (parts["tails"], x_ac_m + design.tail_arm_m),
+        (parts["landing_gear"], layout.gear_x_m),
+        (parts["equipment"] - battery_kg, layout.equipment_x_m),
+        (parts["other"], layout.other_x_m),
+    ]
+    # The full case carries the design payload; the others are capped at it.
+    cases = [
+        (c.name, payload_kg if c.name == "full" else min(c.payload_kg, payload_kg), c)
+        for c in reference.load_cases
+    ]
+    full = next((c for name, _, c in cases if name == "full"), None)
+    if full is None:
+        raise ValueError("the reference aircraft needs a 'full' load case")
+    target_m = cg_for_static_margin_m(x_np_m, setup.target_static_margin, shape.mac_m)
+    x_bat_m, shortfall_m = battery_x_m(
+        [*fixed, (payload_kg, full.x_payload_m)],
+        battery_kg,
+        target_m,
+        layout.battery_x_min_m,
+        layout.battery_x_max_m,
+    )
+    properties, worst_m = [], 0.0
+    for name, case_payload_kg, case in cases:
+        cg_m = cg_x_m(
+            [*fixed, (battery_kg, x_bat_m), (case_payload_kg, case.x_payload_m)]
+        )
+        margin = static_margin(x_np_m, cg_m, shape.mac_m)
+        lo, hi = setup.sm_envelope
+        worst_m = max(worst_m, lo - margin, margin - hi)
+        properties.append(MassProperties(load_case=name, cg_m=(cg_m, 0.0, 0.0)))
+    length_m = layout.battery_x_max_m - layout.battery_x_min_m
+    return (
+        x_bat_m,
+        tuple(properties),
+        {
+            "battery_fit": (1 + shortfall_m / length_m, 1.0),
+            "cg_envelope": (1 + worst_m, 1.0),
+        },
+    )
+
+
+def _battery_kg(design, setup):
+    if design.motor is not None:
+        return propulsion_of(design, setup)[2].mass_kg
+    items = [i for i in setup.data.equipment.items if i.name == "propulsion battery"]
+    if not items:
+        raise ValueError("the aircraft data equipment has no 'propulsion battery'")
+    return sum(i.count * i.mass_kg for i in items)
+
+
 def _stage_1(design, shape, scenarios, setup, base=None):
     """Returns (raw constraint values, resolved design, per-scenario results)."""
     model, limits = setup.mass_model, setup.regulation.limits
@@ -395,20 +471,23 @@ def _stage_1(design, shape, scenarios, setup, base=None):
     missions = _missions(design, mtow_kg, conditions, runs, clmax, setup)
     raw["energy"] = _energy(missions)
 
-    # M1: the centre of gravity is imposed at the target static margin (D027).
     x_np_m = (
         base.x_np_m(shape.mac_m, setup.data.stability.fuselage_np_shift)
         if base
         else neutral_point(design, setup.data.stability).x_m
     )
-    x_cg_m = cg_for_static_margin_m(x_np_m, setup.target_static_margin, shape.mac_m)
+    x_bat_m, mass_properties, balance = _balance(
+        design, shape, mtow_kg, empty_kg, payload_kg, x_np_m, setup
+    )
+    raw |= balance
     resolved = ResolvedDesign(
+        x_bat_m=x_bat_m,
         payload_kg=payload_kg,
         mtow_kg=mtow_kg,
         empty_mass_kg=empty_kg,
         cref_m=shape.mac_m,
         clmax=clmax,
-        mass_properties=(MassProperties(load_case="full", cg_m=(x_cg_m, 0.0, 0.0)),),
+        mass_properties=mass_properties,
     )
     per_scenario = []
     for (name, density, headwind), takeoff, mission in zip(

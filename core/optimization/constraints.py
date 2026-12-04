@@ -32,6 +32,10 @@ CONSTRAINTS = (
     # Mission energy margin (e_req - e_usable) / e_usable; trivially met without a
     # catalog powertrain.
     Constraint("energy", "1", "upper"),
+    # Value 1 + excess against limit 1: the battery shift the window cannot give, over
+    # its length; the static margin outside the load case envelope.
+    Constraint("battery_fit", "1", "upper"),
+    Constraint("cg_envelope", "1", "upper"),
 )
 
 
